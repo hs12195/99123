@@ -1,22 +1,301 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>99乘法表即時連線大賽</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Tone.js (音效) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #e0e7ff 0%, #f3e8ff 50%, #fce7f3 100%);
+            min-height: 100vh;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-num {
+            font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.94); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-pop {
+            animation: popIn 0.2s ease-out;
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="w-full px-4 py-3 flex items-center justify-between max-w-6xl mx-auto">
+        <div class="flex items-center gap-2.5 cursor-pointer" onclick="if(currentRole==='teacher') location.reload();">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200">
+                <i data-lucide="zap" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h1 class="font-black text-lg sm:text-xl leading-none text-indigo-950">99乘法表大賽</h1>
+                <p class="text-[11px] font-bold text-indigo-500 tracking-wide">90秒即時連線競賽</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <span id="connectionStatus" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">
+                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> 連線中...
+            </span>
+            <button id="soundToggleBtn" onclick="toggleSound()" class="p-2.5 rounded-xl bg-white/80 hover:bg-white text-slate-600 shadow-sm transition-all" title="切換音效">
+                <i data-lucide="volume-2" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-4 pb-8 pt-2 flex flex-col">
+
+        <!-- =========================================
+             1. 老師端首頁 (一打開就顯示 QR Code 與開始按鈕)
+             ========================================= -->
+        <section id="view-teacher" class="w-full flex-1 flex flex-col gap-5">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <!-- 左側：QR Code 與控制區 -->
+                <div class="lg:col-span-4 glass-card rounded-3xl p-6 shadow-xl flex flex-col items-center text-center">
+                    <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-black tracking-wider mb-3">
+                        手機掃描直接加入
+                    </span>
+                    <div id="qrcode" class="p-3 bg-white rounded-2xl shadow-inner border-2 border-indigo-100 mb-3 flex items-center justify-center min-w-[184px] min-h-[184px]">
+                        <span class="text-xs text-slate-400 font-bold">產生中...</span>
+                    </div>
+                    <div class="text-xs font-bold text-slate-400 mb-1">房間代碼</div>
+                    <div id="teacherRoomCode" class="font-num text-4xl font-black tracking-[0.2em] text-indigo-700 mb-3">------</div>
+                    <div class="flex gap-2 w-full mb-4">
+                        <button onclick="copyInviteLink()" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all">
+                            <i data-lucide="copy" class="w-4 h-4"></i> 複製連結
+                        </button>
+                        <button onclick="teacherCreateNewRoom()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all" title="換一個新房間">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i> 換房
+                        </button>
+                    </div>
+
+                    <!-- 計時器 -->
+                    <div class="w-full py-3 px-4 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-between mb-4">
+                        <span class="text-sm font-bold text-indigo-900">剩餘時間</span>
+                        <div class="font-num text-3xl font-black text-indigo-600"><span id="teacherTimerDisplay">90</span><span class="text-sm ml-1">秒</span></div>
+                    </div>
+
+                    <!-- 控制按鈕 -->
+                    <button id="btnStartGame" onclick="teacherStartGame()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-xl shadow-lg shadow-emerald-200 flex items-center justify-center gap-2 transition-all active:scale-95">
+                        <i data-lucide="play" class="w-6 h-6 fill-current"></i> 開始 90 秒比賽
+                    </button>
+                    <button id="btnEndGameEarly" onclick="teacherEndGame()" class="hidden w-full py-3.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-black text-lg shadow-lg shadow-rose-200 flex items-center justify-center gap-2 transition-all active:scale-95">
+                        <i data-lucide="square" class="w-5 h-5 fill-current"></i> 提前結束並結算
+                    </button>
+                    <button id="btnRestartGame" onclick="teacherResetGame()" class="hidden w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-lg shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 transition-all active:scale-95">
+                        <i data-lucide="rotate-ccw" class="w-5 h-5"></i> 再玩一局
+                    </button>
+                </div>
+
+                <!-- 右側：即時名單與排行榜 -->
+                <div class="lg:col-span-8 glass-card rounded-3xl p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 id="teacherBoardTitle" class="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2">
+                            <i data-lucide="users" class="w-6 h-6 text-indigo-500"></i> 等待學生掃描加入...
+                        </h2>
+                        <span id="teacherPlayerCount" class="px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-700 font-black text-sm font-num">0 人已加入</span>
+                    </div>
+
+                    <!-- 前三名頒獎台 (結束時顯示) -->
+                    <div id="teacherPodium" class="hidden grid grid-cols-3 gap-3 items-end mb-6 pt-4 px-2"></div>
+
+                    <!-- 排行榜清單 -->
+                    <div id="teacherLeaderboard" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
+                        <div class="text-center py-12 text-slate-400">
+                            <i data-lucide="qr-code" class="w-12 h-12 mx-auto mb-2 opacity-30"></i>
+                            <p class="font-bold">目前還沒有學生加入</p>
+                            <p class="text-sm">請學生掃描左方 QR Code 即可免登入參加</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================
+             2. 學生端：輸入名字加入
+             ========================================= -->
+        <section id="view-join" class="hidden flex-1 flex items-center justify-center py-6">
+            <div class="glass-card rounded-3xl p-6 sm:p-8 shadow-xl w-full max-w-md">
+                <div class="text-center mb-6">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-3">
+                        <i data-lucide="user-plus" class="w-8 h-8"></i>
+                    </div>
+                    <h2 class="text-2xl font-black text-slate-800">加入比賽</h2>
+                    <p class="text-sm font-bold text-indigo-500 mt-1">房間代碼：<span id="displayJoinRoom" class="font-num tracking-widest">------</span></p>
+                </div>
+                <form onsubmit="handleStudentJoin(event)" class="space-y-4">
+                    <input type="hidden" id="inputRoomCode">
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">輸入你的座號與名字</label>
+                        <input id="inputStudentName" type="text" maxlength="12" placeholder="例如：05 小明" required autofocus
+                            class="w-full px-4 py-4 rounded-2xl bg-white border-2 border-slate-200 focus:border-indigo-500 focus:outline-none font-bold text-xl text-center shadow-inner">
+                    </div>
+                    <button id="btnJoinSubmit" type="submit" class="w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-black text-xl shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 transition-all active:scale-95">
+                        <span>進入等待室</span>
+                        <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- =========================================
+             3. 學生端：等待老師按開始
+             ========================================= -->
+        <section id="view-student-wait" class="hidden flex-1 flex items-center justify-center py-6">
+            <div class="glass-card rounded-3xl p-8 shadow-xl w-full max-w-md text-center">
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs mb-4">
+                    <span id="waitRoomBadge">房間 ------</span>
+                </div>
+                <div class="w-20 h-20 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4 animate-bounce">
+                    <i data-lucide="check-circle-2" class="w-10 h-10"></i>
+                </div>
+                <h2 class="text-2xl font-black text-slate-800 mb-1">準備好了！</h2>
+                <p class="text-lg font-bold text-indigo-600 mb-6" id="waitStudentName">---</p>
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-slate-500 font-bold text-sm flex items-center justify-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping"></span>
+                    等待老師按下「開始 90 秒比賽」...
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================
+             4. 學生端：90 秒答題畫面
+             ========================================= -->
+        <section id="view-student-play" class="hidden flex-1 flex flex-col max-w-lg mx-auto w-full justify-center py-2">
+            <!-- 狀態列 -->
+            <div class="glass-card rounded-2xl p-3.5 shadow-md mb-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-num font-black text-xl" id="studentTimerDisplay">90</div>
+                    <span class="text-xs font-bold text-slate-500">秒</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="text-right">
+                        <div class="text-[10px] font-bold text-slate-400">答對</div>
+                        <div class="font-num font-black text-xl text-emerald-600 leading-none" id="studentCorrectCount">0</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] font-bold text-slate-400">連擊</div>
+                        <div class="font-num font-black text-xl text-orange-500 leading-none"><span id="studentComboCount">0</span><span class="text-xs">🔥</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 倒數進度條 -->
+            <div class="w-full h-2.5 bg-white/70 rounded-full overflow-hidden mb-5 shadow-inner">
+                <div id="studentTimeBar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full transition-all duration-200" style="width: 100%"></div>
+            </div>
+
+            <!-- 題目卡片 -->
+            <div id="questionCard" class="relative glass-card rounded-3xl p-8 shadow-xl mb-5 text-center overflow-hidden">
+                <div id="feedbackOverlay" class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-150 flex items-center justify-center"></div>
+                <div class="text-xs font-bold text-indigo-400 tracking-widest mb-2">請問答案是多少？</div>
+                <div class="font-num text-6xl sm:text-7xl font-black text-slate-800 tracking-tight flex items-center justify-center gap-3">
+                    <span id="numA">7</span>
+                    <span class="text-indigo-500 text-5xl">×</span>
+                    <span id="numB">8</span>
+                    <span class="text-slate-300 text-5xl">=</span>
+                    <span class="text-indigo-600">?</span>
+                </div>
+            </div>
+
+            <!-- 四個大選項按鈕 -->
+            <div id="optionsGrid" class="grid grid-cols-2 gap-3.5"></div>
+        </section>
+
+        <!-- =========================================
+             5. 學生端：比賽結束與完整排名
+             ========================================= -->
+        <section id="view-student-result" class="hidden flex-1 flex flex-col items-center py-4 max-w-lg mx-auto w-full gap-4">
+            <div class="glass-card rounded-3xl p-6 shadow-xl w-full text-center">
+                <div id="resultMedal" class="text-6xl mb-2">🎉</div>
+                <h2 class="text-2xl font-black text-slate-800 mb-1">比賽結束！</h2>
+                <p class="text-base font-bold text-indigo-600 mb-4" id="resultStudentName">---</p>
+
+                <div class="inline-block px-5 py-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-black text-2xl shadow-lg mb-5" id="resultRank">
+                    計算中...
+                </div>
+
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-100">
+                        <div class="text-[11px] font-bold text-emerald-600 mb-0.5">答對題數</div>
+                        <div class="font-num text-2xl font-black text-emerald-700" id="resultCorrect">0</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-sky-50 border border-sky-100">
+                        <div class="text-[11px] font-bold text-sky-600 mb-0.5">正確率</div>
+                        <div class="font-num text-2xl font-black text-sky-700" id="resultAccuracy">0%</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-amber-50 border border-amber-100">
+                        <div class="text-[11px] font-bold text-amber-600 mb-0.5">最高連擊</div>
+                        <div class="font-num text-2xl font-black text-amber-700" id="resultMaxCombo">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 學生端也能看到的完整排名 -->
+            <div class="glass-card rounded-3xl p-5 shadow-xl w-full">
+                <h3 class="text-lg font-black text-slate-800 mb-3 flex items-center gap-2">
+                    <i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i> 全班排行榜
+                </h3>
+                <div id="studentLeaderboard" class="space-y-2 max-h-[320px] overflow-y-auto pr-1"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 提示訊息 Toast -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-slate-900/90 text-white font-bold text-sm shadow-2xl transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-2">
+        <span id="toastText">訊息</span>
+    </div>
+
     <!-- Firebase 與主程式邏輯 (Realtime Database 版) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getDatabase, ref, set, get, update, onValue, off } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
-        // --- 全域設定與 Firebase Realtime Database 初始化 ---
+        // 您的 Firebase Realtime Database 網址
         const firebaseConfig = {
             databaseURL: "https://for301-979c5-default-rtdb.asia-southeast1.firebasedatabase.app"
         };
 
         let app, db;
-        // 為每位使用者產生一組唯一的臨時 ID（免登入即可比賽）
         const currentUserId = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7);
         let soundEnabled = true;
 
-        // 比賽狀態
         const GAME_DURATION = 90; // 90 秒
-        let currentRole = null; // 'teacher' | 'student'
+        window.currentRole = null; // 'teacher' | 'student'
         let currentRoomCode = null;
         let studentName = '';
         let roomListenerRef = null;
@@ -24,19 +303,12 @@
         let timerInterval = null;
         let gameEndTime = 0;
 
-        // 學生答題統計
-        let stats = {
-            correct: 0,
-            total: 0,
-            combo: 0,
-            maxCombo: 0,
-            lastCorrectAt: 0
-        };
+        let stats = { correct: 0, total: 0, combo: 0, maxCombo: 0, lastCorrectAt: 0 };
         let currentAnswer = 0;
         let isPlaying = false;
-        let isLocked = false; // 答錯冷卻
+        let isLocked = false;
 
-        // --- 音效系統 (Tone.js) ---
+        // --- 音效系統 ---
         let synth;
         function initAudio() {
             if (!synth && typeof Tone !== 'undefined') {
@@ -47,23 +319,13 @@
             if (!soundEnabled) return;
             try {
                 initAudio();
-                if (Tone.context.state !== 'running') {
-                    Tone.context.resume();
-                }
-                if (type === 'correct') {
-                    synth.triggerAttackRelease(["C5", "E5", "G5"], "16n");
-                } else if (type === 'wrong') {
-                    synth.triggerAttackRelease(["A2", "Bb2"], "8n");
-                } else if (type === 'start') {
-                    synth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "4n");
-                } else if (type === 'end') {
-                    synth.triggerAttackRelease(["C5", "G4", "E4", "C4"], "2n");
-                }
-            } catch (e) {
-                console.warn('Audio error:', e);
-            }
+                if (Tone.context.state !== 'running') Tone.context.resume();
+                if (type === 'correct') synth.triggerAttackRelease(["C5", "E5", "G5"], "16n");
+                else if (type === 'wrong') synth.triggerAttackRelease(["A2", "Bb2"], "8n");
+                else if (type === 'start') synth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "4n");
+                else if (type === 'end') synth.triggerAttackRelease(["C5", "G4", "E4", "C4"], "2n");
+            } catch (e) {}
         }
-
         window.toggleSound = () => {
             soundEnabled = !soundEnabled;
             const btn = document.getElementById('soundToggleBtn');
@@ -74,47 +336,22 @@
             showToast(soundEnabled ? '音效已開啟' : '音效已靜音');
         };
 
-        // --- UI 輔助函式 ---
+        // --- UI 輔助 ---
         function showToast(msg) {
             const toast = document.getElementById('toast');
             document.getElementById('toastText').textContent = msg;
             toast.classList.remove('opacity-0', 'pointer-events-none');
             clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(() => {
-                toast.classList.add('opacity-0', 'pointer-events-none');
-            }, 2600);
+            window._toastTimer = setTimeout(() => toast.classList.add('opacity-0', 'pointer-events-none'), 2600);
         }
 
-        window.switchView = (viewName) => {
-            const views = ['home', 'join', 'teacher', 'student-wait', 'student-play', 'student-result'];
-            views.forEach(v => {
+        function switchView(viewName) {
+            ['teacher', 'join', 'student-wait', 'student-play', 'student-result'].forEach(v => {
                 const el = document.getElementById(`view-${v}`);
                 if (el) el.classList.toggle('hidden', v !== viewName);
             });
             lucide.createIcons();
-        };
-
-        window.closeModal = () => {
-            document.getElementById('customModal').classList.add('hidden');
-        };
-
-        window.confirmReturnHome = () => {
-            if (!currentRoomCode) {
-                switchView('home');
-                return;
-            }
-            const modal = document.getElementById('customModal');
-            document.getElementById('modalTitle').textContent = '返回首頁？';
-            document.getElementById('modalMessage').textContent = '返回首頁後將離開目前的比賽房間。';
-            document.getElementById('modalConfirmBtn').onclick = () => {
-                closeModal();
-                cleanupSubscriptions();
-                currentRoomCode = null;
-                currentRole = null;
-                switchView('home');
-            };
-            modal.classList.remove('hidden');
-        };
+        }
 
         function cleanupSubscriptions() {
             if (roomListenerRef) { off(roomListenerRef); roomListenerRef = null; }
@@ -123,7 +360,26 @@
             isPlaying = false;
         }
 
-        // --- 初始化連線與檢查 URL 參數 (?room=xxxxxx) ---
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 排名排序：答對題數多 > 最後答對時間早(快) > 正確率高
+        function sortPlayers(players) {
+            return [...players].sort((a, b) => {
+                if ((b.correct || 0) !== (a.correct || 0)) return (b.correct || 0) - (a.correct || 0);
+                const timeA = a.lastCorrectAt || Infinity;
+                const timeB = b.lastCorrectAt || Infinity;
+                if (timeA !== timeB) return timeA - timeB;
+                const accA = a.total > 0 ? a.correct / a.total : 0;
+                const accB = b.total > 0 ? b.correct / b.total : 0;
+                return accB - accA;
+            });
+        }
+
+        // --- 初始化：自動判斷是老師開首頁，還是學生掃 QR Code ---
         async function initApp() {
             lucide.createIcons();
             const statusEl = document.getElementById('connectionStatus');
@@ -135,53 +391,39 @@
                 statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> 已連線';
                 statusEl.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
 
-                // 檢查網址是否帶有 ?room=代碼 (掃描 QR Code 進入)
                 const params = new URLSearchParams(window.location.search);
                 const urlRoom = params.get('room');
+
                 if (urlRoom) {
+                    // 學生掃描 QR Code 進入
+                    window.currentRole = 'student';
                     document.getElementById('inputRoomCode').value = urlRoom;
+                    document.getElementById('displayJoinRoom').textContent = urlRoom;
                     switchView('join');
-                    document.getElementById('inputStudentName').focus();
+                } else {
+                    // 老師打開首頁 -> 直接自動建立房間並顯示 QR Code
+                    window.currentRole = 'teacher';
+                    switchView('teacher');
+                    await teacherCreateNewRoom();
                 }
             } catch (err) {
                 console.error('Init Error:', err);
                 statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span> 連線失敗';
+                showToast('資料庫連線失敗，請檢查網路');
             }
         }
 
-        // --- 排名排序邏輯：答對數多 > 最後答對時間早(快) > 正確率高 ---
-        function sortPlayers(players) {
-            return [...players].sort((a, b) => {
-                if ((b.correct || 0) !== (a.correct || 0)) {
-                    return (b.correct || 0) - (a.correct || 0);
-                }
-                const timeA = a.lastCorrectAt || Infinity;
-                const timeB = b.lastCorrectAt || Infinity;
-                if (timeA !== timeB) {
-                    return timeA - timeB;
-                }
-                const accA = a.total > 0 ? a.correct / a.total : 0;
-                const accB = b.total > 0 ? b.correct / b.total : 0;
-                return accB - accA;
-            });
-        }
-
         // ==========================================
-        // 老師端功能
+        // 老師端邏輯
         // ==========================================
-        window.createRoom = async () => {
-            if (!db) {
-                showToast('尚未完成連線，請稍候...');
-                return;
-            }
+        window.teacherCreateNewRoom = async () => {
+            if (!db) return;
             cleanupSubscriptions();
-            currentRole = 'teacher';
             currentRoomCode = String(Math.floor(100000 + Math.random() * 900000));
 
             try {
-                const roomRef = ref(db, `rooms/${currentRoomCode}`);
-                await set(roomRef, {
-                    status: 'waiting', // waiting | playing | ended
+                await set(ref(db, `rooms/${currentRoomCode}`), {
+                    status: 'waiting',
                     teacherId: currentUserId,
                     createdAt: Date.now(),
                     duration: GAME_DURATION,
@@ -190,12 +432,10 @@
 
                 document.getElementById('teacherRoomCode').textContent = currentRoomCode;
                 generateQRCode(currentRoomCode);
-                switchView('teacher');
                 subscribeRoomAsTeacher(currentRoomCode);
-                showToast('房間建立成功！請學生掃描 QR Code');
             } catch (err) {
                 console.error(err);
-                showToast('建立房間失敗，請確認 Firebase 規則已發佈');
+                showToast('建立房間失敗，請確認 Firebase 規則已設為 true');
             }
         };
 
@@ -206,8 +446,8 @@
             const joinUrl = `${baseUrl}?room=${roomCode}`;
             new QRCode(qrContainer, {
                 text: joinUrl,
-                width: 152,
-                height: 152,
+                width: 160,
+                height: 160,
                 colorDark: "#312e81",
                 colorLight: "#ffffff",
                 correctLevel: QRCode.CorrectLevel.M
@@ -226,23 +466,22 @@
             showToast('已複製比賽連結！');
         };
 
+        let teacherRoomStatus = 'waiting';
         function subscribeRoomAsTeacher(roomCode) {
             roomListenerRef = ref(db, `rooms/${roomCode}`);
             onValue(roomListenerRef, (snap) => {
                 if (!snap.exists()) return;
-                const data = snap.val();
-                updateTeacherControls(data);
-            }, (err) => console.error('Room snapshot error:', err));
+                updateTeacherControls(snap.val());
+            });
 
             playersListenerRef = ref(db, `players/${roomCode}`);
             onValue(playersListenerRef, (snap) => {
                 const playersObj = snap.val() || {};
                 const players = Object.entries(playersObj).map(([id, val]) => ({ id, ...val }));
                 renderTeacherLeaderboard(players);
-            }, (err) => console.error('Players snapshot error:', err));
+            });
         }
 
-        let teacherRoomStatus = 'waiting';
         function updateTeacherControls(roomData) {
             teacherRoomStatus = roomData.status;
             const btnStart = document.getElementById('btnStartGame');
@@ -258,14 +497,14 @@
                 btnEnd.classList.add('hidden');
                 btnRestart.classList.add('hidden');
                 podium.classList.add('hidden');
-                boardTitle.textContent = '等待學生加入...';
+                boardTitle.innerHTML = '<i data-lucide="users" class="w-6 h-6 text-indigo-500"></i> 等待學生掃描加入...';
                 document.getElementById('teacherTimerDisplay').textContent = GAME_DURATION;
             } else if (roomData.status === 'playing') {
                 btnStart.classList.add('hidden');
                 btnEnd.classList.remove('hidden');
                 btnRestart.classList.add('hidden');
                 podium.classList.add('hidden');
-                boardTitle.textContent = '即時戰況排行榜';
+                boardTitle.innerHTML = '<i data-lucide="flame" class="w-6 h-6 text-orange-500"></i> 即時戰況排行榜';
                 gameEndTime = roomData.endTime;
                 timerInterval = setInterval(() => {
                     const remain = Math.max(0, Math.ceil((gameEndTime - Date.now()) / 1000));
@@ -279,11 +518,12 @@
                 btnStart.classList.add('hidden');
                 btnEnd.classList.add('hidden');
                 btnRestart.classList.remove('hidden');
-                boardTitle.textContent = '最終比賽結果';
+                boardTitle.innerHTML = '<i data-lucide="trophy" class="w-6 h-6 text-amber-500"></i> 最終比賽結果';
                 document.getElementById('teacherTimerDisplay').textContent = '0';
                 confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
                 playSound('end');
             }
+            lucide.createIcons();
         }
 
         window.teacherStartGame = async () => {
@@ -298,18 +538,13 @@
 
         window.teacherEndGame = async () => {
             if (!db || !currentRoomCode) return;
-            await update(ref(db, `rooms/${currentRoomCode}`), {
-                status: 'ended'
-            });
+            await update(ref(db, `rooms/${currentRoomCode}`), { status: 'ended' });
         };
 
         window.teacherResetGame = async () => {
             if (!db || !currentRoomCode) return;
-            await update(ref(db, `rooms/${currentRoomCode}`), {
-                status: 'waiting',
-                endTime: 0
-            });
-            showToast('已重置房間，可以再玩一局！');
+            await update(ref(db, `rooms/${currentRoomCode}`), { status: 'waiting', endTime: 0 });
+            showToast('已重置房間，學生可準備下一局！');
         };
 
         function renderTeacherLeaderboard(players) {
@@ -321,9 +556,9 @@
                 podium.classList.add('hidden');
                 container.innerHTML = `
                     <div class="text-center py-12 text-slate-400">
-                        <i data-lucide="users" class="w-12 h-12 mx-auto mb-2 opacity-30"></i>
+                        <i data-lucide="qr-code" class="w-12 h-12 mx-auto mb-2 opacity-30"></i>
                         <p class="font-bold">目前還沒有學生加入</p>
-                        <p class="text-sm">請學生掃描左方 QR Code 或輸入房間代碼</p>
+                        <p class="text-sm">請學生掃描左方 QR Code 即可免登入參加</p>
                     </div>`;
                 lucide.createIcons();
                 return;
@@ -333,9 +568,7 @@
 
             if (teacherRoomStatus === 'ended') {
                 podium.classList.remove('hidden');
-                const p1 = sorted[0];
-                const p2 = sorted[1];
-                const p3 = sorted[2];
+                const [p1, p2, p3] = sorted;
                 podium.innerHTML = `
                     <div class="flex flex-col items-center">
                         <div class="text-sm font-bold text-slate-700 truncate max-w-full mb-1">${p2 ? escapeHtml(p2.name) : '-'}</div>
@@ -357,8 +590,7 @@
                             <span class="text-2xl">🥉</span>
                             <span class="font-num font-black text-orange-900">${p3 ? p3.correct : 0} 題</span>
                         </div>
-                    </div>
-                `;
+                    </div>`;
             } else {
                 podium.classList.add('hidden');
             }
@@ -388,41 +620,19 @@
                                 <div class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-300" style="width: ${widthPct}%"></div>
                             </div>
                         </div>
-                    </div>
-                `;
+                    </div>`;
             }).join('');
         }
 
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        }
-
         // ==========================================
-        // 學生端功能
+        // 學生端邏輯
         // ==========================================
-        window.showJoinRoomView = () => {
-            switchView('join');
-            document.getElementById('inputRoomCode').focus();
-        };
-
         window.handleStudentJoin = async (e) => {
             e.preventDefault();
-            if (!db) {
-                showToast('尚未連線完成，請稍候');
-                return;
-            }
+            if (!db) { showToast('尚未連線完成，請稍候'); return; }
             const code = document.getElementById('inputRoomCode').value.trim();
             const name = document.getElementById('inputStudentName').value.trim();
-            if (code.length !== 6) {
-                showToast('請輸入 6 碼房間代碼');
-                return;
-            }
-            if (!name) {
-                showToast('請輸入你的名字');
-                return;
-            }
+            if (!name) { showToast('請輸入你的名字'); return; }
 
             const btn = document.getElementById('btnJoinSubmit');
             btn.disabled = true;
@@ -431,19 +641,16 @@
             try {
                 const snap = await get(ref(db, `rooms/${code}`));
                 if (!snap.exists()) {
-                    showToast('找不到這個房間，請確認代碼！');
+                    showToast('找不到這個房間，請重新掃描 QR Code');
                     btn.disabled = false;
-                    btn.innerHTML = '<span>進入等待室</span><i data-lucide="arrow-right" class="w-5 h-5"></i>';
-                    lucide.createIcons();
+                    btn.innerHTML = '<span>進入等待室</span>';
                     return;
                 }
 
                 cleanupSubscriptions();
-                currentRole = 'student';
                 currentRoomCode = code;
                 studentName = name;
 
-                // 寫入學生資料
                 await set(ref(db, `players/${code}/${currentUserId}`), {
                     name: studentName,
                     correct: 0,
@@ -484,7 +691,7 @@
                 } else if (data.status === 'ended') {
                     endStudentGame();
                 }
-            }, (err) => console.error('Student room error:', err));
+            });
         }
 
         function startStudentGame(endTime) {
@@ -530,20 +737,17 @@
             ].filter(v => v > 0 && v !== currentAnswer);
 
             while (options.size < 4 && candidates.length > 0) {
-                const idx = Math.floor(Math.random() * candidates.length);
-                options.add(candidates.splice(idx, 1)[0]);
+                options.add(candidates.splice(Math.floor(Math.random() * candidates.length), 1)[0]);
             }
             while (options.size < 4) {
                 options.add(Math.floor(Math.random() * 72) + 4);
             }
 
             const shuffled = Array.from(options).sort(() => Math.random() - 0.5);
-            const grid = document.getElementById('optionsGrid');
-            grid.innerHTML = shuffled.map(val => `
-                <button onclick="submitAnswer(${val}, this)" class="option-btn py-6 sm:py-7 rounded-2xl bg-white hover:bg-indigo-50 border-2 border-slate-200 hover:border-indigo-400 active:scale-95 font-num text-4xl font-black text-slate-800 shadow-md transition-all">
+            document.getElementById('optionsGrid').innerHTML = shuffled.map(val => `
+                <button onclick="submitAnswer(${val}, this)" class="py-6 sm:py-7 rounded-2xl bg-white hover:bg-indigo-50 border-2 border-slate-200 hover:border-indigo-400 active:scale-95 font-num text-4xl font-black text-slate-800 shadow-md transition-all">
                     ${val}
-                </button>
-            `).join('');
+                </button>`).join('');
         }
 
         window.submitAnswer = (val, btnEl) => {
@@ -585,10 +789,7 @@
 
                 updateStudentHUD();
                 syncStudentStats();
-
-                setTimeout(() => {
-                    isLocked = false;
-                }, 350);
+                setTimeout(() => { isLocked = false; }, 350);
             }
         };
 
@@ -607,9 +808,7 @@
                     maxCombo: stats.maxCombo,
                     lastCorrectAt: stats.lastCorrectAt
                 });
-            } catch (e) {
-                console.warn('Sync error:', e);
-            }
+            } catch (e) {}
         }
 
         function endStudentGame() {
@@ -646,10 +845,29 @@
                 } else {
                     medalEl.textContent = '👏';
                 }
-            }, (err) => console.error(err));
+
+                // 渲染學生端的全班排行榜
+                document.getElementById('studentLeaderboard').innerHTML = sorted.map((p, idx) => {
+                    const r = idx + 1;
+                    const isMe = p.id === currentUserId;
+                    const pAcc = p.total > 0 ? Math.round((p.correct / p.total) * 100) : 0;
+                    let badge = `<span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 font-num font-black text-sm flex items-center justify-center">${r}</span>`;
+                    if (r === 1) badge = `<span class="w-7 h-7 rounded-lg bg-amber-100 text-base flex items-center justify-center">🥇</span>`;
+                    if (r === 2) badge = `<span class="w-7 h-7 rounded-lg bg-slate-200 text-base flex items-center justify-center">🥈</span>`;
+                    if (r === 3) badge = `<span class="w-7 h-7 rounded-lg bg-orange-100 text-base flex items-center justify-center">🥉</span>`;
+
+                    return `
+                        <div class="flex items-center gap-3 p-2.5 rounded-xl border ${isMe ? 'bg-indigo-50 border-indigo-300' : 'bg-slate-50 border-slate-100'}">
+                            ${badge}
+                            <span class="flex-1 font-bold text-slate-800 truncate">${escapeHtml(p.name)} ${isMe ? '<span class="text-xs text-indigo-600">(我)</span>' : ''}</span>
+                            <span class="font-num font-black text-emerald-600 text-sm">${p.correct || 0} 題</span>
+                            <span class="font-num text-xs text-slate-400">${pAcc}%</span>
+                        </div>`;
+                }).join('');
+            });
         }
 
-        // 啟動
+        // 啟動應用程式
         initApp();
     </script>
 </body>
