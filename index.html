@@ -131,16 +131,45 @@
                 </div>
 
                 <!-- 右側：即時名單與排行榜 -->
-                <div class="lg:col-span-8 glass-card rounded-3xl p-6 shadow-xl">
-                    <div class="flex items-center justify-between mb-4">
+                <div class="lg:col-span-8 glass-card rounded-3xl p-4 sm:p-6 shadow-xl space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 id="teacherBoardTitle" class="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2">
                             <i data-lucide="users" class="w-6 h-6 text-indigo-500"></i> 等待學生掃描加入...
                         </h2>
                         <span id="teacherPlayerCount" class="px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-700 font-black text-sm font-num">0 人已加入</span>
                     </div>
 
+                    <!-- 可愛大自然冒險地圖 (即時賽道) -->
+                    <div id="teacherMapBox" class="relative w-full rounded-3xl bg-gradient-to-b from-sky-200 via-emerald-100 to-emerald-200 border-2 border-emerald-300/70 p-4 overflow-hidden shadow-inner min-h-[150px]">
+                        <!-- 裝飾用大自然符號 -->
+                        <div class="absolute top-2 left-3 text-xl opacity-80 pointer-events-none">☁️</div>
+                        <div class="absolute top-3 right-12 text-lg opacity-70 pointer-events-none">🌤️</div>
+                        <div class="absolute bottom-2 left-1/4 text-base opacity-60 pointer-events-none">🌼</div>
+                        <div class="absolute bottom-2 right-1/3 text-base opacity-60 pointer-events-none">🍀</div>
+                        <div class="absolute top-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-white/80 text-[11px] font-black text-emerald-700 shadow-sm">
+                            🌲 森林競賽地圖 🌲
+                        </div>
+                        <!-- 跑道線 -->
+                        <div class="relative mt-8 mb-2 h-16 flex items-center">
+                            <div class="w-full h-3 rounded-full bg-amber-200/90 border border-amber-300 shadow-inner"></div>
+                            <div class="absolute -left-1 -top-2 text-2xl" title="起點">🏠</div>
+                            <div class="absolute -right-1 -top-2 text-2xl" title="終點">🏆</div>
+                            <!-- 學生頭像角色層 -->
+                            <div id="teacherMapPlayers" class="absolute inset-0 pointer-events-none"></div>
+                        </div>
+                    </div>
+
+                    <!-- 全班最常錯的 3 題統整 -->
+                    <div id="teacherWrongBox" class="hidden rounded-2xl bg-rose-50/90 border border-rose-200 p-4">
+                        <div class="flex items-center gap-2 mb-2.5">
+                            <span class="text-lg">📌</span>
+                            <h3 class="font-black text-rose-800 text-sm sm:text-base">全班最常錯的前 3 題（賽後加強）</h3>
+                        </div>
+                        <div id="teacherTopWrong" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+                    </div>
+
                     <!-- 前三名頒獎台 (結束時顯示) -->
-                    <div id="teacherPodium" class="hidden grid grid-cols-3 gap-3 items-end mb-6 pt-4 px-2"></div>
+                    <div id="teacherPodium" class="hidden grid grid-cols-3 gap-3 items-end pt-2 px-2"></div>
 
                     <!-- 排行榜清單 -->
                     <div id="teacherLeaderboard" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
@@ -307,12 +336,21 @@
         window.currentRole = null; // 'teacher' | 'student'
         let currentRoomCode = null;
         let studentName = '';
+        let studentAvatar = '🦊';
         let roomListenerRef = null;
         let playersListenerRef = null;
+        let wrongStatsListenerRef = null;
         let timerInterval = null;
         let gameEndTime = 0;
 
+        const AVATARS = ['🦊','🐰','🐻','🐼','🐨','🐯','🐸','🐧','🦉','🐢','💧','🌊','🌻','🍀','🌸','🍃','🍄','🦋','🐝','🌈'];
+        function getRandomAvatar() {
+            return AVATARS[Math.floor(Math.random() * AVATARS.length)];
+        }
+
         let stats = { correct: 0, total: 0, combo: 0, maxCombo: 0, lastCorrectAt: 0 };
+        let currentA = 7;
+        let currentB = 8;
         let currentAnswer = 0;
         let isPlaying = false;
         let isLocked = false;
@@ -365,6 +403,7 @@
         function cleanupSubscriptions() {
             if (roomListenerRef) { off(roomListenerRef); roomListenerRef = null; }
             if (playersListenerRef) { off(playersListenerRef); playersListenerRef = null; }
+            if (wrongStatsListenerRef) { off(wrongStatsListenerRef); wrongStatsListenerRef = null; }
             if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
             isPlaying = false;
         }
@@ -518,76 +557,44 @@
                 const players = Object.entries(playersObj).map(([id, val]) => ({ id, ...val }));
                 renderTeacherLeaderboard(players);
             });
-        }
 
-        function updateTeacherControls(roomData) {
-            teacherRoomStatus = roomData.status;
-            const btnStart = document.getElementById('btnStartGame');
-            const btnEnd = document.getElementById('btnEndGameEarly');
-            const btnRestart = document.getElementById('btnRestartGame');
-            const settingBox = document.getElementById('durationSettingBox');
-            const boardTitle = document.getElementById('teacherBoardTitle');
-            const podium = document.getElementById('teacherPodium');
-
-            if (timerInterval) clearInterval(timerInterval);
-
-            if (roomData.status === 'waiting') {
-                btnStart.classList.remove('hidden');
-                btnEnd.classList.add('hidden');
-                btnRestart.classList.add('hidden');
-                if (settingBox) settingBox.classList.remove('hidden');
-                podium.classList.add('hidden');
-                boardTitle.innerHTML = '<i data-lucide="users" class="w-6 h-6 text-indigo-500"></i> 等待學生掃描加入...';
-                document.getElementById('teacherTimerDisplay').textContent = gameDuration;
-            } else if (roomData.status === 'playing') {
-                btnStart.classList.add('hidden');
-                btnEnd.classList.remove('hidden');
-                btnRestart.classList.add('hidden');
-                if (settingBox) settingBox.classList.add('hidden');
-                podium.classList.add('hidden');
-                boardTitle.innerHTML = '<i data-lucide="flame" class="w-6 h-6 text-orange-500"></i> 即時戰況排行榜';
-                gameEndTime = roomData.endTime;
-                timerInterval = setInterval(() => {
-                    const remain = Math.max(0, Math.ceil((gameEndTime - Date.now()) / 1000));
-                    document.getElementById('teacherTimerDisplay').textContent = remain;
-                    if (remain <= 0) {
-                        clearInterval(timerInterval);
-                        teacherEndGame();
-                    }
-                }, 250);
-            } else if (roomData.status === 'ended') {
-                btnStart.classList.add('hidden');
-                btnEnd.classList.add('hidden');
-                btnRestart.classList.remove('hidden');
-                if (settingBox) settingBox.classList.add('hidden');
-                boardTitle.innerHTML = '<i data-lucide="trophy" class="w-6 h-6 text-amber-500"></i> 最終比賽結果';
-                document.getElementById('teacherTimerDisplay').textContent = '0';
-                confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
-                playSound('end');
-            }
-            lucide.createIcons();
-        }
-
-        window.teacherStartGame = async () => {
-            if (!db || !currentRoomCode) return;
-            window.updateDurationSetting(false);
-            playSound('start');
-            await update(ref(db, `rooms/${currentRoomCode}`), {
-                status: 'playing',
-                duration: gameDuration,
-                startedAt: Date.now(),
-                endTime: Date.now() + gameDuration * 1000
+            wrongStatsListenerRef = ref(db, `wrongStats/${roomCode}`);
+            onValue(wrongStatsListenerRef, (snap) => {
+                renderTopWrongQuestions(snap.val() || {});
             });
-        };
+        }
 
-        window.teacherEndGame = async () => {
-            if (!db || !currentRoomCode) return;
-            await update(ref(db, `rooms/${currentRoomCode}`), { status: 'ended' });
-        };
+        function renderTopWrongQuestions(wrongObj) {
+            const box = document.getElementById('teacherWrongBox');
+            const list = document.getElementById('teacherTopWrong');
+            const entries = Object.entries(wrongObj)
+                .map(([key, count]) => ({ key, q: key.replace('x', ' × '), count: Number(count) || 0 }))
+                .filter(item => item.count > 0)
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 3);
 
+            if (entries.length === 0) {
+                box.classList.add('hidden');
+                return;
+            }
+            box.classList.remove('hidden');
+            list.innerHTML = entries.map((item, idx) => {
+                const parts = item.key.split('x');
+                const ans = Number(parts[0]) * Number(parts[1]);
+                return `
+                    <div class="flex items-center justify-between bg-white rounded-xl px-3.5 py-2.5 border border-rose-100 shadow-sm">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-rose-100 text-rose-600 font-num font-black text-xs flex items-center justify-center">${idx + 1}</span>
+                            <span class="font-num font-black text-slate-800 text-base">${item.q} = <span class="text-emerald-600">${ans}</span></span>
+                        </div>
+                        <span class="text-xs font-bold text-rose-500 bg-rose-50 px-2 py-0.5 rounded-full">錯 ${item.count} 次</span>
+                    </div>`;
+            }).join('');
+        }
         window.teacherResetGame = async () => {
             if (!db || !currentRoomCode) return;
             await update(ref(db, `rooms/${currentRoomCode}`), { status: 'waiting', endTime: 0 });
+            await set(ref(db, `wrongStats/${currentRoomCode}`), null);
             showToast('已重置房間，學生可準備下一局！');
         };
 
@@ -595,9 +602,11 @@
             document.getElementById('teacherPlayerCount').textContent = `${players.length} 人已加入`;
             const container = document.getElementById('teacherLeaderboard');
             const podium = document.getElementById('teacherPodium');
+            const mapPlayersEl = document.getElementById('teacherMapPlayers');
 
             if (players.length === 0) {
                 podium.classList.add('hidden');
+                if (mapPlayersEl) mapPlayersEl.innerHTML = '';
                 container.innerHTML = `
                     <div class="text-center py-12 text-slate-400">
                         <i data-lucide="qr-code" class="w-12 h-12 mx-auto mb-2 opacity-30"></i>
@@ -610,26 +619,41 @@
 
             const sorted = sortPlayers(players);
 
+            // 更新可愛冒險地圖上的學生角色位置
+            if (mapPlayersEl) {
+                const maxMapScore = Math.max(15, sorted[0]?.correct || 0);
+                mapPlayersEl.innerHTML = sorted.slice(0, 24).map((p, idx) => {
+                    const pct = Math.min(92, Math.max(4, Math.round(((p.correct || 0) / maxMapScore) * 88) + 4));
+                    const laneTop = (idx % 3) * 14 - 8;
+                    const av = p.avatar || '💧';
+                    return `
+                        <div class="absolute flex flex-col items-center transition-all duration-500 ease-out" style="left: ${pct}%; top: ${laneTop}px; transform: translateX(-50%); z-index: ${30 - idx};" title="${escapeHtml(p.name)} (${p.correct || 0}題)">
+                            <span class="text-2xl drop-shadow-sm leading-none">${av}</span>
+                            <span class="text-[9px] font-black bg-white/85 text-slate-700 px-1 rounded shadow-sm max-w-[52px] truncate">${escapeHtml(p.name)}</span>
+                        </div>`;
+                }).join('');
+            }
+
             if (teacherRoomStatus === 'ended') {
                 podium.classList.remove('hidden');
                 const [p1, p2, p3] = sorted;
                 podium.innerHTML = `
                     <div class="flex flex-col items-center">
-                        <div class="text-sm font-bold text-slate-700 truncate max-w-full mb-1">${p2 ? escapeHtml(p2.name) : '-'}</div>
+                        <div class="text-sm font-bold text-slate-700 truncate max-w-full mb-1">${p2 ? `${p2.avatar || '💧'} ${escapeHtml(p2.name)}` : '-'}</div>
                         <div class="w-full h-24 rounded-t-2xl bg-gradient-to-b from-slate-200 to-slate-300 flex flex-col items-center justify-center shadow-inner">
                             <span class="text-2xl">🥈</span>
                             <span class="font-num font-black text-slate-700">${p2 ? p2.correct : 0} 題</span>
                         </div>
                     </div>
                     <div class="flex flex-col items-center">
-                        <div class="text-base font-black text-amber-600 truncate max-w-full mb-1">${p1 ? escapeHtml(p1.name) : '-'}</div>
+                        <div class="text-base font-black text-amber-600 truncate max-w-full mb-1">${p1 ? `${p1.avatar || '🦊'} ${escapeHtml(p1.name)}` : '-'}</div>
                         <div class="w-full h-32 rounded-t-2xl bg-gradient-to-b from-amber-300 to-amber-500 flex flex-col items-center justify-center shadow-lg">
                             <span class="text-3xl">🥇</span>
                             <span class="font-num font-black text-white text-xl">${p1 ? p1.correct : 0} 題</span>
                         </div>
                     </div>
                     <div class="flex flex-col items-center">
-                        <div class="text-sm font-bold text-slate-700 truncate max-w-full mb-1">${p3 ? escapeHtml(p3.name) : '-'}</div>
+                        <div class="text-sm font-bold text-slate-700 truncate max-w-full mb-1">${p3 ? `${p3.avatar || '🍀'} ${escapeHtml(p3.name)}` : '-'}</div>
                         <div class="w-full h-20 rounded-t-2xl bg-gradient-to-b from-orange-200 to-orange-400 flex flex-col items-center justify-center shadow-inner">
                             <span class="text-2xl">🥉</span>
                             <span class="font-num font-black text-orange-900">${p3 ? p3.correct : 0} 題</span>
@@ -644,6 +668,7 @@
                 const rank = idx + 1;
                 const acc = p.total > 0 ? Math.round((p.correct / p.total) * 100) : 0;
                 const widthPct = Math.min(100, Math.round(((p.correct || 0) / maxCorrect) * 100));
+                const av = p.avatar || '💧';
                 let badge = `<span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-num font-black flex items-center justify-center">${rank}</span>`;
                 if (rank === 1) badge = `<span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 text-lg flex items-center justify-center">🥇</span>`;
                 if (rank === 2) badge = `<span class="w-8 h-8 rounded-xl bg-slate-200 text-slate-600 text-lg flex items-center justify-center">🥈</span>`;
@@ -652,6 +677,7 @@
                 return `
                     <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
                         ${badge}
+                        <span class="text-2xl shrink-0">${av}</span>
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center justify-between mb-1">
                                 <span class="font-bold text-slate-800 truncate">${escapeHtml(p.name)}</span>
@@ -668,35 +694,14 @@
             }).join('');
         }
 
-        // ==========================================
-        // 學生端邏輯
-        // ==========================================
-        window.handleStudentJoin = async (e) => {
-            e.preventDefault();
-            if (!db) { showToast('尚未連線完成，請稍候'); return; }
-            const code = document.getElementById('inputRoomCode').value.trim();
-            const name = document.getElementById('inputStudentName').value.trim();
-            if (!name) { showToast('請輸入你的名字'); return; }
-
-            const btn = document.getElementById('btnJoinSubmit');
-            btn.disabled = true;
-            btn.innerHTML = '<span>加入中...</span>';
-
-            try {
-                const snap = await get(ref(db, `rooms/${code}`));
-                if (!snap.exists()) {
-                    showToast('找不到這個房間，請重新掃描 QR Code');
-                    btn.disabled = false;
-                    btn.innerHTML = '<span>進入等待室</span>';
-                    return;
-                }
-
                 cleanupSubscriptions();
                 currentRoomCode = code;
                 studentName = name;
+                studentAvatar = getRandomAvatar();
 
                 await set(ref(db, `players/${code}/${currentUserId}`), {
                     name: studentName,
+                    avatar: studentAvatar,
                     correct: 0,
                     total: 0,
                     combo: 0,
@@ -706,8 +711,8 @@
                 });
 
                 document.getElementById('waitRoomBadge').textContent = `房間 ${code}`;
-                document.getElementById('waitStudentName').textContent = studentName;
-                document.getElementById('resultStudentName').textContent = studentName;
+                document.getElementById('waitStudentName').textContent = `${studentAvatar} ${studentName}`;
+                document.getElementById('resultStudentName').textContent = `${studentAvatar} ${studentName}`;
                 switchView('student-wait');
                 subscribeRoomAsStudent(code);
             } catch (err) {
@@ -768,6 +773,8 @@
         function nextQuestion() {
             const a = Math.floor(Math.random() * 8) + 2; // 2~9
             const b = Math.floor(Math.random() * 8) + 2; // 2~9
+            currentA = a;
+            currentB = b;
             currentAnswer = a * b;
 
             document.getElementById('numA').textContent = a;
@@ -834,6 +841,7 @@
 
                 updateStudentHUD();
                 syncStudentStats();
+                recordWrongQuestion(currentA, currentB);
                 setTimeout(() => {
                     card.classList.remove('border-rose-400');
                     isLocked = false;
@@ -841,21 +849,14 @@
             }
         };
 
-        function updateStudentHUD() {
-            document.getElementById('studentCorrectCount').textContent = stats.correct;
-            document.getElementById('studentComboCount').textContent = stats.combo;
-        }
-
-        async function syncStudentStats() {
+        async function recordWrongQuestion(a, b) {
             if (!db || !currentRoomCode) return;
+            const key = `${a}x${b}`;
             try {
-                await update(ref(db, `players/${currentRoomCode}/${currentUserId}`), {
-                    correct: stats.correct,
-                    total: stats.total,
-                    combo: stats.combo,
-                    maxCombo: stats.maxCombo,
-                    lastCorrectAt: stats.lastCorrectAt
-                });
+                const qRef = ref(db, `wrongStats/${currentRoomCode}/${key}`);
+                const snap = await get(qRef);
+                const nextCount = (snap.exists() ? Number(snap.val()) : 0) + 1;
+                await set(qRef, nextCount);
             } catch (e) {}
         }
 
@@ -907,6 +908,7 @@
                     return `
                         <div class="flex items-center gap-3 p-2.5 rounded-xl border ${isMe ? 'bg-indigo-50 border-indigo-300' : 'bg-slate-50 border-slate-100'}">
                             ${badge}
+                            <span class="text-xl shrink-0">${p.avatar || '💧'}</span>
                             <span class="flex-1 font-bold text-slate-800 truncate">${escapeHtml(p.name)} ${isMe ? '<span class="text-xs text-indigo-600">(我)</span>' : ''}</span>
                             <span class="font-num font-black text-emerald-600 text-sm">${p.correct || 0} 題</span>
                             <span class="font-num text-xs text-slate-400">${pAcc}%</span>
