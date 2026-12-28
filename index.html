@@ -103,14 +103,24 @@
                     </div>
 
                     <!-- 計時器 -->
-                    <div class="w-full py-3 px-4 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-between mb-4">
+                    <div class="w-full py-3 px-4 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-between mb-3">
                         <span class="text-sm font-bold text-indigo-900">剩餘時間</span>
                         <div class="font-num text-3xl font-black text-indigo-600"><span id="teacherTimerDisplay">90</span><span class="text-sm ml-1">秒</span></div>
                     </div>
 
+                    <!-- 比賽秒數設定 (20 ~ 300 秒) -->
+                    <div id="durationSettingBox" class="w-full py-2.5 px-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between mb-4">
+                        <label for="inputDuration" class="text-sm font-bold text-slate-700">比賽時間設定</label>
+                        <div class="flex items-center gap-1.5">
+                            <input id="inputDuration" type="number" min="20" max="300" value="90" onchange="updateDurationSetting()" oninput="updateDurationSetting(true)"
+                                class="w-20 px-2 py-1 rounded-xl bg-white border border-slate-300 text-center font-num font-black text-lg text-indigo-700 focus:outline-none focus:border-indigo-500">
+                            <span class="text-xs font-bold text-slate-500">秒</span>
+                        </div>
+                    </div>
+
                     <!-- 控制按鈕 -->
                     <button id="btnStartGame" onclick="teacherStartGame()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-xl shadow-lg shadow-emerald-200 flex items-center justify-center gap-2 transition-all active:scale-95">
-                        <i data-lucide="play" class="w-6 h-6 fill-current"></i> 開始 90 秒比賽
+                        <i data-lucide="play" class="w-6 h-6 fill-current"></i> <span id="btnStartGameText">開始 90 秒比賽</span>
                     </button>
                     <button id="btnEndGameEarly" onclick="teacherEndGame()" class="hidden w-full py-3.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-black text-lg shadow-lg shadow-rose-200 flex items-center justify-center gap-2 transition-all active:scale-95">
                         <i data-lucide="square" class="w-5 h-5 fill-current"></i> 提前結束並結算
@@ -293,7 +303,7 @@
         const currentUserId = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7);
         let soundEnabled = true;
 
-        const GAME_DURATION = 90; // 90 秒
+        let gameDuration = 90; // 預設 90 秒，可由老師自由設定 20~300 秒
         window.currentRole = null; // 'teacher' | 'student'
         let currentRoomCode = null;
         let studentName = '';
@@ -352,31 +362,31 @@
             lucide.createIcons();
         }
 
-        function cleanupSubscriptions() {
-            if (roomListenerRef) { off(roomListenerRef); roomListenerRef = null; }
-            if (playersListenerRef) { off(playersListenerRef); playersListenerRef = null; }
-            if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
-            isPlaying = false;
-        }
-
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        }
-
-        // 排名排序：答對題數多 > 最後答對時間早(快) > 正確率高
-        function sortPlayers(players) {
-            return [...players].sort((a, b) => {
-                if ((b.correct || 0) !== (a.correct || 0)) return (b.correct || 0) - (a.correct || 0);
-                const timeA = a.lastCorrectAt || Infinity;
-                const timeB = b.lastCorrectAt || Infinity;
-                if (timeA !== timeB) return timeA - timeB;
-                const accA = a.total > 0 ? a.correct / a.total : 0;
-                const accB = b.total > 0 ? b.correct / b.total : 0;
-                return accB - accA;
-            });
-        }
+        window.updateDurationSetting = (isTyping = false) => {
+            const input = document.getElementById('inputDuration');
+            if (!input) return;
+            let val = parseInt(input.value, 10);
+            if (isNaN(val)) {
+                if (isTyping) return;
+                val = 90;
+            }
+            if (!isTyping) {
+                if (val < 20) {
+                    val = 20;
+                    showToast('比賽時間最低為 20 秒');
+                } else if (val > 300) {
+                    val = 300;
+                    showToast('比賽時間最高為 300 秒');
+                }
+                input.value = val;
+            }
+            if (val >= 20 && val <= 300) {
+                gameDuration = val;
+                document.getElementById('teacherTimerDisplay').textContent = gameDuration;
+                const btnText = document.getElementById('btnStartGameText');
+                if (btnText) btnText.textContent = `開始 ${gameDuration} 秒比賽`;
+            }
+        };
 
         // --- 初始化：自動判斷是老師開首頁，還是學生掃 QR Code ---
         async function initApp() {
@@ -425,7 +435,7 @@
                     status: 'waiting',
                     teacherId: currentUserId,
                     createdAt: Date.now(),
-                    duration: GAME_DURATION,
+                    duration: gameDuration,
                     endTime: 0
                 });
 
@@ -486,6 +496,7 @@
             const btnStart = document.getElementById('btnStartGame');
             const btnEnd = document.getElementById('btnEndGameEarly');
             const btnRestart = document.getElementById('btnRestartGame');
+            const settingBox = document.getElementById('durationSettingBox');
             const boardTitle = document.getElementById('teacherBoardTitle');
             const podium = document.getElementById('teacherPodium');
 
@@ -495,13 +506,15 @@
                 btnStart.classList.remove('hidden');
                 btnEnd.classList.add('hidden');
                 btnRestart.classList.add('hidden');
+                if (settingBox) settingBox.classList.remove('hidden');
                 podium.classList.add('hidden');
                 boardTitle.innerHTML = '<i data-lucide="users" class="w-6 h-6 text-indigo-500"></i> 等待學生掃描加入...';
-                document.getElementById('teacherTimerDisplay').textContent = GAME_DURATION;
+                document.getElementById('teacherTimerDisplay').textContent = gameDuration;
             } else if (roomData.status === 'playing') {
                 btnStart.classList.add('hidden');
                 btnEnd.classList.remove('hidden');
                 btnRestart.classList.add('hidden');
+                if (settingBox) settingBox.classList.add('hidden');
                 podium.classList.add('hidden');
                 boardTitle.innerHTML = '<i data-lucide="flame" class="w-6 h-6 text-orange-500"></i> 即時戰況排行榜';
                 gameEndTime = roomData.endTime;
@@ -517,6 +530,7 @@
                 btnStart.classList.add('hidden');
                 btnEnd.classList.add('hidden');
                 btnRestart.classList.remove('hidden');
+                if (settingBox) settingBox.classList.add('hidden');
                 boardTitle.innerHTML = '<i data-lucide="trophy" class="w-6 h-6 text-amber-500"></i> 最終比賽結果';
                 document.getElementById('teacherTimerDisplay').textContent = '0';
                 confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
@@ -527,11 +541,13 @@
 
         window.teacherStartGame = async () => {
             if (!db || !currentRoomCode) return;
+            window.updateDurationSetting(false);
             playSound('start');
             await update(ref(db, `rooms/${currentRoomCode}`), {
                 status: 'playing',
+                duration: gameDuration,
                 startedAt: Date.now(),
-                endTime: Date.now() + GAME_DURATION * 1000
+                endTime: Date.now() + gameDuration * 1000
             });
         };
 
@@ -686,17 +702,18 @@
                     if (timerInterval) clearInterval(timerInterval);
                     switchView('student-wait');
                 } else if (data.status === 'playing' && !isPlaying) {
-                    startStudentGame(data.endTime);
+                    startStudentGame(data.endTime, data.duration || 90);
                 } else if (data.status === 'ended') {
                     endStudentGame();
                 }
             });
         }
 
-        function startStudentGame(endTime) {
+        function startStudentGame(endTime, duration) {
             isPlaying = true;
             isLocked = false;
             gameEndTime = endTime;
+            gameDuration = duration || 90;
             stats = { correct: 0, total: 0, combo: 0, maxCombo: 0, lastCorrectAt: 0 };
             updateStudentHUD();
             syncStudentStats();
@@ -709,7 +726,7 @@
             timerInterval = setInterval(() => {
                 const remain = Math.max(0, Math.ceil((gameEndTime - Date.now()) / 1000));
                 document.getElementById('studentTimerDisplay').textContent = remain;
-                const pct = Math.max(0, Math.min(100, (remain / GAME_DURATION) * 100));
+                const pct = Math.max(0, Math.min(100, (remain / gameDuration) * 100));
                 document.getElementById('studentTimeBar').style.width = `${pct}%`;
 
                 if (remain <= 0) {
