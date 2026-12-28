@@ -62,7 +62,7 @@
             </div>
             <div>
                 <h1 class="font-black text-lg sm:text-xl leading-none text-indigo-950">99乘法表大賽</h1>
-                <p class="text-[11px] font-bold text-indigo-500 tracking-wide">即時連線競賽</p>
+                <p class="text-[11px] font-bold text-indigo-500 tracking-wide">即時連線競賽 & 自由練習</p>
             </div>
         </div>
         <div class="flex items-center gap-2">
@@ -79,122 +79,167 @@
     <main class="flex-1 w-full max-w-6xl mx-auto px-4 pb-8 pt-2 flex flex-col">
 
         <!-- =========================================
-             1. 老師端首頁 (一打開就顯示 QR Code 與開始按鈕)
+             1. 老師端首頁 (含連線競賽 & 自由練習 60s 雙分頁)
              ========================================= -->
         <section id="view-teacher" class="w-full flex-1 flex flex-col gap-5">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                <!-- 左側：QR Code 與控制區 -->
+                <!-- 左側：分頁切換 + QR Code 與控制區 -->
                 <div class="lg:col-span-4 glass-card rounded-3xl p-6 shadow-xl flex flex-col items-center text-center">
-                    <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-black tracking-wider mb-3">
-                        手機掃描直接加入
-                    </span>
-                    <div id="qrcode" class="p-3 bg-white rounded-2xl shadow-inner border-2 border-indigo-100 mb-3 flex items-center justify-center min-w-[184px] min-h-[184px]">
-                        <span class="text-xs text-slate-400 font-bold">產生中...</span>
-                    </div>
-                    <div class="text-xs font-bold text-slate-400 mb-1">房間代碼</div>
-                    <div id="teacherRoomCode" class="font-num text-4xl font-black tracking-[0.2em] text-indigo-700 mb-3">------</div>
-                    <div class="flex gap-2 w-full mb-4">
-                        <button onclick="copyInviteLink()" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all">
-                            <i data-lucide="copy" class="w-4 h-4"></i> 複製連結
+                    <!-- 雙模式分頁按鈕 -->
+                    <div class="grid grid-cols-2 gap-1.5 p-1.5 bg-slate-100 rounded-2xl w-full mb-4">
+                        <button id="tabBtnLive" onclick="switchTeacherTab('live')" class="py-2 px-2 rounded-xl bg-white text-indigo-700 font-black text-xs sm:text-sm shadow-sm transition-all">
+                            🏆 連線競賽
                         </button>
-                        <button onclick="teacherCreateNewRoom()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all" title="換一個新房間">
-                            <i data-lucide="refresh-cw" class="w-4 h-4"></i> 換房
+                        <button id="tabBtnPractice" onclick="switchTeacherTab('practice')" class="py-2 px-2 rounded-xl text-slate-500 hover:text-slate-700 font-black text-xs sm:text-sm transition-all">
+                            🎯 自由練習 (60s)
                         </button>
                     </div>
 
-                    <!-- 計時器 -->
-                    <div class="w-full py-3 px-4 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-between mb-3">
-                        <span class="text-sm font-bold text-indigo-900">剩餘時間</span>
-                        <div class="font-num text-3xl font-black text-indigo-600"><span id="teacherTimerDisplay">90</span><span class="text-sm ml-1">秒</span></div>
-                    </div>
-
-                    <!-- 比賽秒數設定 (20 ~ 300 秒) -->
-                    <div id="durationSettingBox" class="w-full py-2.5 px-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between mb-4">
-                        <label for="inputDuration" class="text-sm font-bold text-slate-700">比賽時間設定</label>
-                        <div class="flex items-center gap-1.5">
-                            <input id="inputDuration" type="number" min="20" max="300" value="90" onchange="updateDurationSetting()" oninput="updateDurationSetting(true)"
-                                class="w-20 px-2 py-1 rounded-xl bg-white border border-slate-300 text-center font-num font-black text-lg text-indigo-700 focus:outline-none focus:border-indigo-500">
-                            <span class="text-xs font-bold text-slate-500">秒</span>
+                    <!-- (A) 連線競賽面板 -->
+                    <div id="teacherPanelLive" class="w-full flex flex-col items-center">
+                        <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-black tracking-wider mb-3">
+                            手機掃描直接加入
+                        </span>
+                        <div id="qrcode" class="p-3 bg-white rounded-2xl shadow-inner border-2 border-indigo-100 mb-3 flex items-center justify-center min-w-[184px] min-h-[184px]">
+                            <span class="text-xs text-slate-400 font-bold">產生中...</span>
                         </div>
+                        <div class="text-xs font-bold text-slate-400 mb-1">房間代碼</div>
+                        <div id="teacherRoomCode" class="font-num text-4xl font-black tracking-[0.2em] text-indigo-700 mb-3">------</div>
+                        <div class="flex gap-2 w-full mb-4">
+                            <button onclick="copyInviteLink()" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all">
+                                <i data-lucide="copy" class="w-4 h-4"></i> 複製連結
+                            </button>
+                            <button onclick="teacherCreateNewRoom()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all" title="換一個新房間">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i> 換房
+                            </button>
+                        </div>
+
+                        <!-- 計時器 -->
+                        <div class="w-full py-3 px-4 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-between mb-3">
+                            <span class="text-sm font-bold text-indigo-900">剩餘時間</span>
+                            <div class="font-num text-3xl font-black text-indigo-600"><span id="teacherTimerDisplay">90</span><span class="text-sm ml-1">秒</span></div>
+                        </div>
+
+                        <!-- 比賽秒數設定 (20 ~ 300 秒) -->
+                        <div id="durationSettingBox" class="w-full py-2.5 px-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between mb-4">
+                            <label for="inputDuration" class="text-sm font-bold text-slate-700">比賽時間設定</label>
+                            <div class="flex items-center gap-1.5">
+                                <input id="inputDuration" type="number" min="20" max="300" value="90" onchange="updateDurationSetting()" oninput="updateDurationSetting(true)"
+                                    class="w-20 px-2 py-1 rounded-xl bg-white border border-slate-300 text-center font-num font-black text-lg text-indigo-700 focus:outline-none focus:border-indigo-500">
+                                <span class="text-xs font-bold text-slate-500">秒</span>
+                            </div>
+                        </div>
+
+                        <!-- 控制按鈕 -->
+                        <button id="btnStartGame" onclick="teacherStartGame()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-xl shadow-lg shadow-emerald-200 flex items-center justify-center gap-2 transition-all active:scale-95">
+                            <i data-lucide="play" class="w-6 h-6 fill-current"></i> <span id="btnStartGameText">開始 90 秒比賽</span>
+                        </button>
+                        <button id="btnEndGameEarly" onclick="teacherEndGame()" class="hidden w-full py-3.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-black text-lg shadow-lg shadow-rose-200 flex items-center justify-center gap-2 transition-all active:scale-95">
+                            <i data-lucide="square" class="w-5 h-5 fill-current"></i> 提前結束並結算
+                        </button>
+                        <button id="btnRestartGame" onclick="teacherResetGame()" class="hidden w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-lg shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 transition-all active:scale-95">
+                            <i data-lucide="rotate-ccw" class="w-5 h-5"></i> 再玩一局（保留名單）
+                        </button>
                     </div>
 
-                    <!-- 控制按鈕 -->
-                    <button id="btnStartGame" onclick="teacherStartGame()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-xl shadow-lg shadow-emerald-200 flex items-center justify-center gap-2 transition-all active:scale-95">
-                        <i data-lucide="play" class="w-6 h-6 fill-current"></i> <span id="btnStartGameText">開始 90 秒比賽</span>
-                    </button>
-                    <button id="btnEndGameEarly" onclick="teacherEndGame()" class="hidden w-full py-3.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-black text-lg shadow-lg shadow-rose-200 flex items-center justify-center gap-2 transition-all active:scale-95">
-                        <i data-lucide="square" class="w-5 h-5 fill-current"></i> 提前結束並結算
-                    </button>
-                    <button id="btnRestartGame" onclick="teacherResetGame()" class="hidden w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-lg shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 transition-all active:scale-95">
-                        <i data-lucide="rotate-ccw" class="w-5 h-5"></i> 再玩一局（保留名單）
-                    </button>
+                    <!-- (B) 自由練習 (固定 60 秒) 面板 -->
+                    <div id="teacherPanelPractice" class="hidden w-full flex flex-col items-center">
+                        <span class="px-3 py-1 rounded-full bg-teal-100 text-teal-700 text-xs font-black tracking-wider mb-3">
+                            固定 60 秒・掃描直接開始練習
+                        </span>
+                        <div id="practiceQrcode" class="p-3 bg-white rounded-2xl shadow-inner border-2 border-teal-100 mb-3 flex items-center justify-center min-w-[184px] min-h-[184px]">
+                            <span class="text-xs text-slate-400 font-bold">產生中...</span>
+                        </div>
+                        <p class="text-xs font-bold text-slate-500 mb-4 leading-relaxed">
+                            學生掃描後輸入名字即可<span class="text-teal-600">自己開始倒數 60 秒</span>，免等老師按開始！
+                        </p>
+                        <button onclick="copyPracticeLink()" class="w-full py-2.5 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all mb-2.5">
+                            <i data-lucide="copy" class="w-4 h-4"></i> 複製自由練習連結
+                        </button>
+                        <button onclick="clearPracticeBoard()" class="w-full py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs flex items-center justify-center gap-1.5 transition-all">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i> 清空練習排行榜
+                        </button>
+                    </div>
                 </div>
 
-                <!-- 右側：即時名單與排行榜 -->
+                <!-- 右側：連線競賽排行榜 / 自由練習排行榜 -->
                 <div class="lg:col-span-8 glass-card rounded-3xl p-4 sm:p-6 shadow-xl space-y-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h2 id="teacherBoardTitle" class="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2">
-                            <i data-lucide="users" class="w-6 h-6 text-indigo-500"></i> 等待學生掃描加入...
-                        </h2>
-                        <div class="flex items-center gap-2">
-                            <span class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-sky-50 text-sky-600 font-bold text-xs">排名：正確率 ＞ 題數</span>
-                            <span id="teacherPlayerCount" class="px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-700 font-black text-sm font-num">0 人已加入</span>
+                    <!-- (A) 連線競賽右側內容 -->
+                    <div id="teacherRightLive" class="space-y-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 id="teacherBoardTitle" class="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2">
+                                <i data-lucide="users" class="w-6 h-6 text-indigo-500"></i> 等待學生掃描加入...
+                            </h2>
+                            <div class="flex items-center gap-2">
+                                <span class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-sky-50 text-sky-600 font-bold text-xs">排名：正確率 ＞ 題數</span>
+                                <span id="teacherPlayerCount" class="px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-700 font-black text-sm font-num">0 人已加入</span>
+                            </div>
+                        </div>
+
+                        <!-- 可愛大自然冒險地圖 (即時賽道) -->
+                        <div id="teacherMapBox" class="relative w-full rounded-3xl bg-gradient-to-b from-sky-200 via-emerald-100 to-emerald-200 border-2 border-emerald-300/70 p-4 overflow-hidden shadow-inner min-h-[150px]">
+                            <div class="absolute top-2 left-3 text-xl opacity-80 pointer-events-none">☁️</div>
+                            <div class="absolute top-3 right-12 text-lg opacity-70 pointer-events-none">🌤️</div>
+                            <div class="absolute bottom-2 left-1/4 text-base opacity-60 pointer-events-none">🌼</div>
+                            <div class="absolute bottom-2 right-1/3 text-base opacity-60 pointer-events-none">🍀</div>
+                            <div class="absolute top-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-white/80 text-[11px] font-black text-emerald-700 shadow-sm">
+                                🌲 森林競賽地圖 🌲
+                            </div>
+                            <div class="relative mt-8 mb-2 h-16 flex items-center">
+                                <div class="w-full h-3 rounded-full bg-amber-200/90 border border-amber-300 shadow-inner"></div>
+                                <div class="absolute -left-1 -top-2 text-2xl" title="起點">🏠</div>
+                                <div class="absolute -right-1 -top-2 text-2xl" title="終點">🏆</div>
+                                <div id="teacherMapPlayers" class="absolute inset-0 pointer-events-none"></div>
+                            </div>
+                        </div>
+
+                        <!-- 全班最常錯的 3 題統整 -->
+                        <div id="teacherWrongBox" class="hidden rounded-2xl bg-rose-50/90 border border-rose-200 p-4">
+                            <div class="flex items-center gap-2 mb-2.5">
+                                <span class="text-lg">📌</span>
+                                <h3 class="font-black text-rose-800 text-sm sm:text-base">全班最常錯的前 3 題（賽後加強）</h3>
+                            </div>
+                            <div id="teacherTopWrong" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+                        </div>
+
+                        <!-- 前三名頒獎台 (結束時顯示) -->
+                        <div id="teacherPodium" class="hidden grid grid-cols-3 gap-3 items-end pt-2 px-2"></div>
+
+                        <!-- 排行榜清單 -->
+                        <div id="teacherLeaderboard" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
+                            <div class="text-center py-12 text-slate-400">
+                                <i data-lucide="qr-code" class="w-12 h-12 mx-auto mb-2 opacity-30"></i>
+                                <p class="font-bold">目前還沒有學生加入</p>
+                                <p class="text-sm">請學生掃描左方 QR Code 即可免登入參加</p>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- 可愛大自然冒險地圖 (即時賽道) -->
-                    <div id="teacherMapBox" class="relative w-full rounded-3xl bg-gradient-to-b from-sky-200 via-emerald-100 to-emerald-200 border-2 border-emerald-300/70 p-4 overflow-hidden shadow-inner min-h-[150px]">
-                        <div class="absolute top-2 left-3 text-xl opacity-80 pointer-events-none">☁️</div>
-                        <div class="absolute top-3 right-12 text-lg opacity-70 pointer-events-none">🌤️</div>
-                        <div class="absolute bottom-2 left-1/4 text-base opacity-60 pointer-events-none">🌼</div>
-                        <div class="absolute bottom-2 right-1/3 text-base opacity-60 pointer-events-none">🍀</div>
-                        <div class="absolute top-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-white/80 text-[11px] font-black text-emerald-700 shadow-sm">
-                            🌲 森林競賽地圖 🌲
+                    <!-- (B) 自由練習右側內容 -->
+                    <div id="teacherRightPractice" class="hidden space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2">
+                                <i data-lucide="award" class="w-6 h-6 text-teal-500"></i> 自由練習 60 秒排行榜
+                            </h2>
+                            <span id="practicePlayerCount" class="px-3.5 py-1.5 rounded-full bg-teal-100 text-teal-700 font-black text-sm font-num">0 筆紀錄</span>
                         </div>
-                        <!-- 跑道線 -->
-                        <div class="relative mt-8 mb-2 h-16 flex items-center">
-                            <div class="w-full h-3 rounded-full bg-amber-200/90 border border-amber-300 shadow-inner"></div>
-                            <div class="absolute -left-1 -top-2 text-2xl" title="起點">🏠</div>
-                            <div class="absolute -right-1 -top-2 text-2xl" title="終點">🏆</div>
-                            <div id="teacherMapPlayers" class="absolute inset-0 pointer-events-none"></div>
-                        </div>
-                    </div>
-
-                    <!-- 全班最常錯的 3 題統整 -->
-                    <div id="teacherWrongBox" class="hidden rounded-2xl bg-rose-50/90 border border-rose-200 p-4">
-                        <div class="flex items-center gap-2 mb-2.5">
-                            <span class="text-lg">📌</span>
-                            <h3 class="font-black text-rose-800 text-sm sm:text-base">全班最常錯的前 3 題（賽後加強）</h3>
-                        </div>
-                        <div id="teacherTopWrong" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
-                    </div>
-
-                    <!-- 前三名頒獎台 (結束時顯示) -->
-                    <div id="teacherPodium" class="hidden grid grid-cols-3 gap-3 items-end pt-2 px-2"></div>
-
-                    <!-- 排行榜清單 -->
-                    <div id="teacherLeaderboard" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
-                        <div class="text-center py-12 text-slate-400">
-                            <i data-lucide="qr-code" class="w-12 h-12 mx-auto mb-2 opacity-30"></i>
-                            <p class="font-bold">目前還沒有學生加入</p>
-                            <p class="text-sm">請學生掃描左方 QR Code 即可免登入參加</p>
-                        </div>
+                        <div id="teacherPracticeBoard" class="space-y-2.5 max-h-[560px] overflow-y-auto pr-1"></div>
                     </div>
                 </div>
             </div>
         </section>
 
         <!-- =========================================
-             2. 學生端：輸入名字加入
+             2. 學生端：輸入名字加入 (連線比賽 / 自由練習共用)
              ========================================= -->
         <section id="view-join" class="hidden flex-1 flex items-center justify-center py-6">
             <div class="glass-card rounded-3xl p-6 sm:p-8 shadow-xl w-full max-w-md">
                 <div class="text-center mb-6">
-                    <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-3">
+                    <div id="joinIconBox" class="w-16 h-16 mx-auto rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-3">
                         <i data-lucide="user-plus" class="w-8 h-8"></i>
                     </div>
-                    <h2 class="text-2xl font-black text-slate-800">加入比賽</h2>
-                    <p class="text-sm font-bold text-indigo-500 mt-1">房間代碼：<span id="displayJoinRoom" class="font-num tracking-widest">------</span></p>
+                    <h2 id="joinTitle" class="text-2xl font-black text-slate-800">加入比賽</h2>
+                    <p id="joinSubtitle" class="text-sm font-bold text-indigo-500 mt-1">房間代碼：<span id="displayJoinRoom" class="font-num tracking-widest">------</span></p>
                 </div>
                 <form onsubmit="handleStudentJoin(event)" class="space-y-4">
                     <input type="hidden" id="inputRoomCode">
@@ -204,7 +249,7 @@
                             class="w-full px-4 py-4 rounded-2xl bg-white border-2 border-slate-200 focus:border-indigo-500 focus:outline-none font-bold text-xl text-center shadow-inner">
                     </div>
                     <button id="btnJoinSubmit" type="submit" class="w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-black text-xl shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 transition-all active:scale-95">
-                        <span>進入等待室</span>
+                        <span id="btnJoinSubmitText">進入等待室</span>
                         <i data-lucide="arrow-right" class="w-5 h-5"></i>
                     </button>
                 </form>
@@ -235,7 +280,6 @@
              4. 學生端：答題畫面
              ========================================= -->
         <section id="view-student-play" class="hidden flex-1 flex flex-col max-w-lg mx-auto w-full justify-center py-2">
-            <!-- 狀態列 -->
             <div class="glass-card rounded-2xl p-3.5 shadow-md mb-4 flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-num font-black text-xl" id="studentTimerDisplay">90</div>
@@ -253,12 +297,10 @@
                 </div>
             </div>
 
-            <!-- 倒數進度條 -->
             <div class="w-full h-2.5 bg-white/70 rounded-full overflow-hidden mb-5 shadow-inner">
                 <div id="studentTimeBar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full transition-all duration-200" style="width: 100%"></div>
             </div>
 
-            <!-- 題目卡片 -->
             <div id="questionCard" class="relative glass-card rounded-3xl p-8 shadow-xl mb-5 text-center overflow-hidden border-2 border-transparent transition-colors duration-150">
                 <div class="text-xs font-bold text-indigo-400 tracking-widest mb-2">請問答案是多少？</div>
                 <div class="font-num text-6xl sm:text-7xl font-black text-slate-800 tracking-tight flex items-center justify-center gap-3">
@@ -270,7 +312,6 @@
                 </div>
             </div>
 
-            <!-- 四個大選項按鈕 -->
             <div id="optionsGrid" class="grid grid-cols-2 gap-3.5"></div>
         </section>
 
@@ -280,7 +321,7 @@
         <section id="view-student-result" class="hidden flex-1 flex flex-col items-center py-4 max-w-lg mx-auto w-full gap-4">
             <div class="glass-card rounded-3xl p-6 shadow-xl w-full text-center">
                 <div id="resultMedal" class="text-6xl mb-2">🎉</div>
-                <h2 class="text-2xl font-black text-slate-800 mb-1">比賽結束！</h2>
+                <h2 id="resultHeading" class="text-2xl font-black text-slate-800 mb-1">比賽結束！</h2>
                 <p class="text-base font-bold text-indigo-600 mb-4" id="resultStudentName">---</p>
 
                 <div class="inline-block px-5 py-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-black text-2xl shadow-lg mb-5" id="resultRank">
@@ -301,11 +342,14 @@
                         <div class="font-num text-2xl font-black text-amber-700" id="resultMaxCombo">0</div>
                     </div>
                 </div>
+
+                <button id="btnPracticeAgain" onclick="startPracticeGame()" class="hidden mt-5 w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white font-black text-lg shadow-lg transition-all active:scale-95">
+                    再練一次（60 秒）
+                </button>
             </div>
 
-            <!-- 學生端也能看到的完整排名 -->
             <div class="glass-card rounded-3xl p-5 shadow-xl w-full">
-                <h3 class="text-lg font-black text-slate-800 mb-3 flex items-center gap-2">
+                <h3 id="studentBoardHeading" class="text-lg font-black text-slate-800 mb-3 flex items-center gap-2">
                     <i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i> 全班排行榜
                 </h3>
                 <div id="studentLeaderboard" class="space-y-2 max-h-[320px] overflow-y-auto pr-1"></div>
@@ -324,7 +368,6 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getDatabase, ref, set, get, update, onValue, off } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
-        // 您的 Firebase Realtime Database 網址
         const firebaseConfig = {
             databaseURL: "https://for301-979c5-default-rtdb.asia-southeast1.firebasedatabase.app"
         };
@@ -333,8 +376,9 @@
         const currentUserId = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7);
         let soundEnabled = true;
 
-        let gameDuration = 90; // 預設 90 秒，可由老師自由設定 20~300 秒
+        let gameDuration = 90;
         window.currentRole = null; // 'teacher' | 'student'
+        let isPracticeMode = false;
         let currentRoomCode = null;
         let studentName = '';
         let studentAvatar = '🦊';
@@ -342,6 +386,7 @@
         let playersListenerRef = null;
         let wrongStatsListenerRef = null;
         let myPlayerListenerRef = null;
+        let practiceListenerRef = null;
         let timerInterval = null;
         let gameEndTime = 0;
 
@@ -407,24 +452,19 @@
             if (playersListenerRef) { off(playersListenerRef); playersListenerRef = null; }
             if (wrongStatsListenerRef) { off(wrongStatsListenerRef); wrongStatsListenerRef = null; }
             if (myPlayerListenerRef) { off(myPlayerListenerRef); myPlayerListenerRef = null; }
+            if (practiceListenerRef) { off(practiceListenerRef); practiceListenerRef = null; }
             if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
             isPlaying = false;
         }
 
-        // 排名標準：正確率比重最重 > 答對題數第二 > 最後答對時間越早越前面
+        // 排名標準：正確率優先 > 答對題數 > 最後答對時間
         function sortPlayers(players) {
             return [...players].sort((a, b) => {
                 const accA = a.total > 0 ? a.correct / a.total : 0;
                 const accB = b.total > 0 ? b.correct / b.total : 0;
-                if (Math.abs(accB - accA) > 0.0001) {
-                    return accB - accA;
-                }
-                if ((b.correct || 0) !== (a.correct || 0)) {
-                    return (b.correct || 0) - (a.correct || 0);
-                }
-                const timeA = a.lastCorrectAt || Infinity;
-                const timeB = b.lastCorrectAt || Infinity;
-                return timeA - timeB;
+                if (Math.abs(accB - accA) > 0.0001) return accB - accA;
+                if ((b.correct || 0) !== (a.correct || 0)) return (b.correct || 0) - (a.correct || 0);
+                return (a.lastCorrectAt || Infinity) - (b.lastCorrectAt || Infinity);
             });
         }
 
@@ -474,15 +514,26 @@
 
                 const params = new URLSearchParams(window.location.search);
                 const urlRoom = params.get('room');
+                const urlMode = params.get('mode');
 
-                if (urlRoom) {
+                if (urlMode === 'practice') {
                     window.currentRole = 'student';
+                    isPracticeMode = true;
+                    document.getElementById('joinTitle').textContent = '自由練習（60 秒）';
+                    document.getElementById('joinSubtitle').textContent = '輸入名字後立即開始計時練習';
+                    document.getElementById('btnJoinSubmitText').textContent = '開始 60 秒自由練習';
+                    switchView('join');
+                } else if (urlRoom) {
+                    window.currentRole = 'student';
+                    isPracticeMode = false;
                     document.getElementById('inputRoomCode').value = urlRoom;
                     document.getElementById('displayJoinRoom').textContent = urlRoom;
                     switchView('join');
                 } else {
                     window.currentRole = 'teacher';
                     switchView('teacher');
+                    generatePracticeQRCode();
+                    subscribePracticeBoard();
                     await teacherCreateNewRoom();
                 }
             } catch (err) {
@@ -493,13 +544,120 @@
         }
 
         // ==========================================
-        // 老師端邏輯
+        // 老師端分頁切換與自由練習管理
+        // ==========================================
+        window.switchTeacherTab = (tab) => {
+            const isLive = tab === 'live';
+            document.getElementById('teacherPanelLive').classList.toggle('hidden', !isLive);
+            document.getElementById('teacherRightLive').classList.toggle('hidden', !isLive);
+            document.getElementById('teacherPanelPractice').classList.toggle('hidden', isLive);
+            document.getElementById('teacherRightPractice').classList.toggle('hidden', isLive);
+
+            const btnLive = document.getElementById('tabBtnLive');
+            const btnPractice = document.getElementById('tabBtnPractice');
+            if (isLive) {
+                btnLive.className = 'py-2 px-2 rounded-xl bg-white text-indigo-700 font-black text-xs sm:text-sm shadow-sm transition-all';
+                btnPractice.className = 'py-2 px-2 rounded-xl text-slate-500 hover:text-slate-700 font-black text-xs sm:text-sm transition-all';
+            } else {
+                btnPractice.className = 'py-2 px-2 rounded-xl bg-white text-teal-700 font-black text-xs sm:text-sm shadow-sm transition-all';
+                btnLive.className = 'py-2 px-2 rounded-xl text-slate-500 hover:text-slate-700 font-black text-xs sm:text-sm transition-all';
+            }
+            lucide.createIcons();
+        };
+
+        function generatePracticeQRCode() {
+            const container = document.getElementById('practiceQrcode');
+            if (!container) return;
+            container.innerHTML = '';
+            const baseUrl = window.location.href.split('?')[0];
+            new QRCode(container, {
+                text: `${baseUrl}?mode=practice`,
+                width: 160,
+                height: 160,
+                colorDark: "#0f766e",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        window.copyPracticeLink = () => {
+            const baseUrl = window.location.href.split('?')[0];
+            const tempInput = document.createElement('input');
+            tempInput.value = `${baseUrl}?mode=practice`;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('已複製自由練習連結！');
+        };
+
+        window.clearPracticeBoard = async () => {
+            if (!db) return;
+            try {
+                await set(ref(db, 'practiceBoard'), null);
+                showToast('已清空自由練習排行榜');
+            } catch (e) {
+                showToast('清空失敗，請重試');
+            }
+        };
+
+        function subscribePracticeBoard() {
+            if (practiceListenerRef) off(practiceListenerRef);
+            practiceListenerRef = ref(db, 'practiceBoard');
+            onValue(practiceListenerRef, (snap) => {
+                const obj = snap.val() || {};
+                const list = Object.entries(obj).map(([id, val]) => ({ id, ...val }));
+                renderPracticeBoard(list);
+            });
+        }
+
+        function renderPracticeBoard(players) {
+            const countEl = document.getElementById('practicePlayerCount');
+            const boardEl = document.getElementById('teacherPracticeBoard');
+            if (countEl) countEl.textContent = `${players.length} 筆紀錄`;
+            if (!boardEl) return;
+
+            if (players.length === 0) {
+                boardEl.innerHTML = `
+                    <div class="text-center py-12 text-slate-400">
+                        <i data-lucide="award" class="w-12 h-12 mx-auto mb-2 opacity-30"></i>
+                        <p class="font-bold">目前還沒有自由練習紀錄</p>
+                        <p class="text-sm">學生掃描左方「自由練習 QR Code」完成 60 秒後就會自動上榜</p>
+                    </div>`;
+                lucide.createIcons();
+                return;
+            }
+
+            const sorted = sortPlayers(players);
+            boardEl.innerHTML = sorted.map((p, idx) => {
+                const rank = idx + 1;
+                const acc = p.total > 0 ? Math.round((p.correct / p.total) * 100) : 0;
+                let badge = `<span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-num font-black flex items-center justify-center">${rank}</span>`;
+                if (rank === 1) badge = `<span class="w-8 h-8 rounded-xl bg-amber-100 text-lg flex items-center justify-center">🥇</span>`;
+                if (rank === 2) badge = `<span class="w-8 h-8 rounded-xl bg-slate-200 text-lg flex items-center justify-center">🥈</span>`;
+                if (rank === 3) badge = `<span class="w-8 h-8 rounded-xl bg-orange-100 text-lg flex items-center justify-center">🥉</span>`;
+                return `
+                    <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                        ${badge}
+                        <span class="text-2xl shrink-0">${p.avatar || '💧'}</span>
+                        <span class="flex-1 font-bold text-slate-800 truncate">${escapeHtml(p.name)}</span>
+                        <span class="text-sky-600 font-num font-bold bg-sky-50 px-2 py-0.5 rounded-lg text-xs sm:text-sm">正確率 ${acc}%</span>
+                        <span class="text-emerald-600 font-num font-bold text-xs sm:text-sm">${p.correct || 0} 題</span>
+                    </div>`;
+            }).join('');
+        }
+
+        // ==========================================
+        // 老師端連線競賽邏輯
         // ==========================================
         window.teacherCreateNewRoom = async () => {
             if (!db) return;
-            cleanupSubscriptions();
-            currentRoomCode = String(Math.floor(100000 + Math.random() * 900000));
+            if (roomListenerRef) { off(roomListenerRef); roomListenerRef = null; }
+            if (playersListenerRef) { off(playersListenerRef); playersListenerRef = null; }
+            if (wrongStatsListenerRef) { off(wrongStatsListenerRef); wrongStatsListenerRef = null; }
+            if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
 
+            currentRoomCode = String(Math.floor(100000 + Math.random() * 900000));
             try {
                 await set(ref(db, `rooms/${currentRoomCode}`), {
                     status: 'waiting',
@@ -508,7 +666,6 @@
                     duration: gameDuration,
                     endTime: 0
                 });
-
                 document.getElementById('teacherRoomCode').textContent = currentRoomCode;
                 generateQRCode(currentRoomCode);
                 subscribeRoomAsTeacher(currentRoomCode);
@@ -522,9 +679,8 @@
             const qrContainer = document.getElementById('qrcode');
             qrContainer.innerHTML = '';
             const baseUrl = window.location.href.split('?')[0];
-            const joinUrl = `${baseUrl}?room=${roomCode}`;
             new QRCode(qrContainer, {
-                text: joinUrl,
+                text: `${baseUrl}?room=${roomCode}`,
                 width: 160,
                 height: 160,
                 colorDark: "#312e81",
@@ -535,9 +691,8 @@
 
         window.copyInviteLink = () => {
             const baseUrl = window.location.href.split('?')[0];
-            const joinUrl = `${baseUrl}?room=${currentRoomCode}`;
             const tempInput = document.createElement('input');
-            tempInput.value = joinUrl;
+            tempInput.value = `${baseUrl}?room=${currentRoomCode}`;
             document.body.appendChild(tempInput);
             tempInput.select();
             document.execCommand('copy');
@@ -594,7 +749,6 @@
             }).join('');
         }
 
-        // 保留同一批學生，僅將所有人的成績歸零並重置房間
         window.teacherResetGame = async () => {
             if (!db || !currentRoomCode) return;
             try {
@@ -620,7 +774,6 @@
             }
         };
 
-        // 老師端踢除指定學生
         window.teacherKickPlayer = async (playerId, playerName) => {
             if (!db || !currentRoomCode || !playerId) return;
             try {
@@ -800,15 +953,23 @@
         }
 
         // ==========================================
-        // 學生端邏輯
+        // 學生端邏輯 (連線競賽 + 自由練習 60 秒)
         // ==========================================
         window.handleStudentJoin = async (e) => {
             e.preventDefault();
             if (!db) { showToast('尚未連線完成，請稍候'); return; }
-            const code = document.getElementById('inputRoomCode').value.trim();
             const name = document.getElementById('inputStudentName').value.trim();
             if (!name) { showToast('請輸入你的名字'); return; }
 
+            if (isPracticeMode) {
+                studentName = name;
+                studentAvatar = getRandomAvatar();
+                document.getElementById('resultStudentName').textContent = `${studentAvatar} ${studentName}`;
+                startPracticeGame();
+                return;
+            }
+
+            const code = document.getElementById('inputRoomCode').value.trim();
             const btn = document.getElementById('btnJoinSubmit');
             btn.disabled = true;
             btn.innerHTML = '<span>加入中...</span>';
@@ -854,6 +1015,13 @@
             }
         };
 
+        window.startPracticeGame = () => {
+            cleanupSubscriptions();
+            isPracticeMode = true;
+            gameDuration = 60;
+            startStudentGame(Date.now() + 60 * 1000, 60);
+        };
+
         function subscribeRoomAsStudent(roomCode) {
             roomListenerRef = ref(db, `rooms/${roomCode}`);
             onValue(roomListenerRef, (snap) => {
@@ -871,7 +1039,6 @@
                 }
             });
 
-            // 監聽自己是否被老師移出房間
             if (myPlayerListenerRef) off(myPlayerListenerRef);
             myPlayerListenerRef = ref(db, `players/${roomCode}/${currentUserId}`);
             onValue(myPlayerListenerRef, (snap) => {
@@ -890,7 +1057,7 @@
             gameDuration = duration || 90;
             stats = { correct: 0, total: 0, combo: 0, maxCombo: 0, lastCorrectAt: 0 };
             updateStudentHUD();
-            syncStudentStats();
+            if (!isPracticeMode) syncStudentStats();
 
             switchView('student-play');
             playSound('start');
@@ -911,8 +1078,8 @@
         }
 
         function nextQuestion() {
-            const a = Math.floor(Math.random() * 8) + 2; // 2~9
-            const b = Math.floor(Math.random() * 8) + 2; // 2~9
+            const a = Math.floor(Math.random() * 8) + 2;
+            const b = Math.floor(Math.random() * 8) + 2;
             currentA = a;
             currentB = b;
             currentAnswer = a * b;
@@ -962,7 +1129,7 @@
                 setTimeout(() => card.classList.remove('border-emerald-400'), 180);
 
                 updateStudentHUD();
-                syncStudentStats();
+                if (!isPracticeMode) syncStudentStats();
                 nextQuestion();
             } else {
                 stats.combo = 0;
@@ -978,8 +1145,10 @@
                 card.classList.add('animate-shake');
 
                 updateStudentHUD();
-                syncStudentStats();
-                recordWrongQuestion(currentA, currentB);
+                if (!isPracticeMode) {
+                    syncStudentStats();
+                    recordWrongQuestion(currentA, currentB);
+                }
                 setTimeout(() => {
                     card.classList.remove('border-rose-400');
                     isLocked = false;
@@ -1013,12 +1182,10 @@
                     maxCombo: stats.maxCombo,
                     lastCorrectAt: stats.lastCorrectAt
                 });
-            } catch (e) {
-                console.warn('Sync error:', e);
-            }
+            } catch (e) {}
         }
 
-        function endStudentGame() {
+        async function endStudentGame() {
             if (!isPlaying && !document.getElementById('view-student-result').classList.contains('hidden')) return;
             isPlaying = false;
             if (timerInterval) clearInterval(timerInterval);
@@ -1029,15 +1196,45 @@
             document.getElementById('resultAccuracy').textContent = `${acc}%`;
             document.getElementById('resultMaxCombo').textContent = stats.maxCombo;
 
+            const btnAgain = document.getElementById('btnPracticeAgain');
+            const heading = document.getElementById('resultHeading');
+            const boardHeading = document.getElementById('studentBoardHeading');
+
+            if (isPracticeMode) {
+                btnAgain.classList.remove('hidden');
+                heading.textContent = '自由練習結束！';
+                boardHeading.innerHTML = '<i data-lucide="award" class="w-5 h-5 text-teal-500"></i> 自由練習 60 秒排行榜';
+                try {
+                    const recordId = 'pr_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
+                    window._lastPracticeId = recordId;
+                    await set(ref(db, `practiceBoard/${recordId}`), {
+                        name: studentName,
+                        avatar: studentAvatar,
+                        correct: stats.correct,
+                        total: stats.total,
+                        maxCombo: stats.maxCombo,
+                        lastCorrectAt: stats.lastCorrectAt || Date.now(),
+                        finishedAt: Date.now()
+                    });
+                } catch (e) {}
+            } else {
+                btnAgain.classList.add('hidden');
+                heading.textContent = '比賽結束！';
+                boardHeading.innerHTML = '<i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i> 全班排行榜';
+            }
+
             switchView('student-result');
 
             if (playersListenerRef) off(playersListenerRef);
-            playersListenerRef = ref(db, `players/${currentRoomCode}`);
+            const targetPath = isPracticeMode ? 'practiceBoard' : `players/${currentRoomCode}`;
+            const myMatchId = isPracticeMode ? window._lastPracticeId : currentUserId;
+            playersListenerRef = ref(db, targetPath);
+
             onValue(playersListenerRef, (snap) => {
                 const playersObj = snap.val() || {};
                 const players = Object.entries(playersObj).map(([id, val]) => ({ id, ...val }));
                 const sorted = sortPlayers(players);
-                const myIdx = sorted.findIndex(p => p.id === currentUserId);
+                const myIdx = sorted.findIndex(p => p.id === myMatchId);
                 const rank = myIdx >= 0 ? myIdx + 1 : '-';
                 document.getElementById('resultRank').textContent = `第 ${rank} 名`;
 
@@ -1055,7 +1252,7 @@
 
                 document.getElementById('studentLeaderboard').innerHTML = sorted.map((p, idx) => {
                     const r = idx + 1;
-                    const isMe = p.id === currentUserId;
+                    const isMe = p.id === myMatchId;
                     const pAcc = p.total > 0 ? Math.round((p.correct / p.total) * 100) : 0;
                     let badge = `<span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 font-num font-black text-sm flex items-center justify-center">${r}</span>`;
                     if (r === 1) badge = `<span class="w-7 h-7 rounded-lg bg-amber-100 text-base flex items-center justify-center">🥇</span>`;
