@@ -951,6 +951,26 @@
             } catch (e) {}
         }
 
+        function updateStudentHUD() {
+            document.getElementById('studentCorrectCount').textContent = stats.correct;
+            document.getElementById('studentComboCount').textContent = stats.combo;
+        }
+
+        async function syncStudentStats() {
+            if (!db || !currentRoomCode) return;
+            try {
+                await update(ref(db, `players/${currentRoomCode}/${currentUserId}`), {
+                    correct: stats.correct,
+                    total: stats.total,
+                    combo: stats.combo,
+                    maxCombo: stats.maxCombo,
+                    lastCorrectAt: stats.lastCorrectAt
+                });
+            } catch (e) {
+                console.warn('Sync error:', e);
+            }
+        }
+
         function endStudentGame() {
             if (!isPlaying && !document.getElementById('view-student-result').classList.contains('hidden')) return;
             isPlaying = false;
