@@ -362,6 +362,35 @@
             lucide.createIcons();
         }
 
+        function cleanupSubscriptions() {
+            if (roomListenerRef) { off(roomListenerRef); roomListenerRef = null; }
+            if (playersListenerRef) { off(playersListenerRef); playersListenerRef = null; }
+            if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+            isPlaying = false;
+        }
+
+        function sortPlayers(players) {
+            return [...players].sort((a, b) => {
+                if ((b.correct || 0) !== (a.correct || 0)) {
+                    return (b.correct || 0) - (a.correct || 0);
+                }
+                const timeA = a.lastCorrectAt || Infinity;
+                const timeB = b.lastCorrectAt || Infinity;
+                if (timeA !== timeB) {
+                    return timeA - timeB;
+                }
+                const accA = a.total > 0 ? a.correct / a.total : 0;
+                const accB = b.total > 0 ? b.correct / b.total : 0;
+                return accB - accA;
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
         window.updateDurationSetting = (isTyping = false) => {
             const input = document.getElementById('inputDuration');
             if (!input) return;
