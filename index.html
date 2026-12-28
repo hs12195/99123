@@ -598,6 +598,73 @@
             showToast('已重置房間，學生可準備下一局！');
         };
 
+        function updateTeacherControls(roomData) {
+            teacherRoomStatus = roomData.status;
+            const btnStart = document.getElementById('btnStartGame');
+            const btnEnd = document.getElementById('btnEndGameEarly');
+            const btnRestart = document.getElementById('btnRestartGame');
+            const boardTitle = document.getElementById('teacherBoardTitle');
+            const podium = document.getElementById('teacherPodium');
+            const durationBox = document.getElementById('durationSettingBox');
+
+            if (timerInterval) clearInterval(timerInterval);
+
+            if (roomData.status === 'waiting') {
+                btnStart.classList.remove('hidden');
+                btnEnd.classList.add('hidden');
+                btnRestart.classList.add('hidden');
+                podium.classList.add('hidden');
+                if (durationBox) durationBox.classList.remove('hidden');
+                boardTitle.innerHTML = '<i data-lucide="users" class="w-6 h-6 text-indigo-500"></i> 等待學生掃描加入...';
+                document.getElementById('teacherTimerDisplay').textContent = gameDuration;
+                const btnText = document.getElementById('btnStartGameText');
+                if (btnText) btnText.textContent = `開始 ${gameDuration} 秒比賽`;
+            } else if (roomData.status === 'playing') {
+                btnStart.classList.add('hidden');
+                btnEnd.classList.remove('hidden');
+                btnRestart.classList.add('hidden');
+                podium.classList.add('hidden');
+                if (durationBox) durationBox.classList.add('hidden');
+                boardTitle.innerHTML = '<i data-lucide="flame" class="w-6 h-6 text-orange-500"></i> 即時戰況排行榜';
+                gameEndTime = roomData.endTime;
+                timerInterval = setInterval(() => {
+                    const remain = Math.max(0, Math.ceil((gameEndTime - Date.now()) / 1000));
+                    document.getElementById('teacherTimerDisplay').textContent = remain;
+                    if (remain <= 0) {
+                        clearInterval(timerInterval);
+                        teacherEndGame();
+                    }
+                }, 250);
+            } else if (roomData.status === 'ended') {
+                btnStart.classList.add('hidden');
+                btnEnd.classList.add('hidden');
+                btnRestart.classList.remove('hidden');
+                if (durationBox) durationBox.classList.remove('hidden');
+                boardTitle.innerHTML = '<i data-lucide="trophy" class="w-6 h-6 text-amber-500"></i> 最終比賽結果';
+                document.getElementById('teacherTimerDisplay').textContent = '0';
+                confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+                playSound('end');
+            }
+            lucide.createIcons();
+        }
+
+        window.teacherStartGame = async () => {
+            if (!db || !currentRoomCode) return;
+            updateDurationSetting(false);
+            playSound('start');
+            await update(ref(db, `rooms/${currentRoomCode}`), {
+                status: 'playing',
+                duration: gameDuration,
+                startedAt: Date.now(),
+                endTime: Date.now() + gameDuration * 1000
+            });
+        };
+
+        window.teacherEndGame = async () => {
+            if (!db || !currentRoomCode) return;
+            await update(ref(db, `rooms/${currentRoomCode}`), { status: 'ended' });
+        };
+
         function renderTeacherLeaderboard(players) {
             document.getElementById('teacherPlayerCount').textContent = `${players.length} 人已加入`;
             const container = document.getElementById('teacherLeaderboard');
@@ -693,6 +760,30 @@
                     </div>`;
             }).join('');
         }
+
+        // ==========================================
+        // 學生端邏輯
+        // ==========================================
+        window.handleStudentJoin = async (e) => {
+            e.preventDefault();
+            if (!db) { showToast('尚未連線完成，請稍候'); return; }
+            const code = document.getElementById('inputRoomCode').value.trim();
+            const name = document.getElementById('inputStudentName').value.trim();
+            if (!name) { showToast('請輸入你的名字'); return; }
+
+            const btn = document.getElementById('btnJoinSubmit');
+            btn.disabled = true;
+            btn.innerHTML = '<span>加入中...</span>';
+
+            try {
+                const snap = await get(ref(db, `rooms/${code}`));
+                if (!snap.exists()) {
+                    showToast('找不到這個房間，請重新掃描 QR Code！');
+                    btn.disabled = false;
+                    btn.innerHTML = '<span>進入等待室</span><i data-lucide="arrow-right" class="w-5 h-5"></i>';
+                    lucide.createIcons();
+                    return;
+                }
 
                 cleanupSubscriptions();
                 currentRoomCode = code;
