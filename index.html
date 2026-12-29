@@ -500,8 +500,19 @@
                 val = 90;
             }
             if (!isTyping) {
-                if (val < 20) {
-                    val = 20;
+                if (val < 20) val = 20;
+                if (val > 300) val = 300;
+                input.value = val;
+            }
+            gameDuration = Math.min(300, Math.max(20, val));
+            const timerEl = document.getElementById('teacherTimerDisplay');
+            const btnText = document.getElementById('btnStartGameText');
+            if (teacherRoomStatus === 'waiting') {
+                if (timerEl) timerEl.textContent = gameDuration;
+                if (btnText) btnText.textContent = `開始 ${gameDuration} 秒比賽`;
+            }
+        };
+
         // --- 清理班級密碼作為安全的 Firebase 路徑 ---
         function sanitizeClassKey(raw) {
             return String(raw || '').trim().replace(/[.#$\[\]/]/g, '') || 'default';
@@ -568,6 +579,22 @@
             document.getElementById('teacherPanelLive').classList.toggle('hidden', !isLive);
             document.getElementById('teacherRightLive').classList.toggle('hidden', !isLive);
             document.getElementById('teacherPanelPractice').classList.toggle('hidden', isLive);
+            document.getElementById('teacherRightPractice').classList.toggle('hidden', isLive);
+
+            const btnLive = document.getElementById('tabBtnLive');
+            const btnPractice = document.getElementById('tabBtnPractice');
+            if (isLive) {
+                btnLive.className = 'py-2 px-2 rounded-xl bg-white text-indigo-700 font-black text-xs sm:text-sm shadow-sm transition-all';
+                btnPractice.className = 'py-2 px-2 rounded-xl text-slate-500 hover:text-slate-700 font-black text-xs sm:text-sm transition-all';
+            } else {
+                btnPractice.className = 'py-2 px-2 rounded-xl bg-white text-teal-700 font-black text-xs sm:text-sm shadow-sm transition-all';
+                btnLive.className = 'py-2 px-2 rounded-xl text-slate-500 hover:text-slate-700 font-black text-xs sm:text-sm transition-all';
+                generatePracticeQRCode();
+                subscribePracticeBoard();
+            }
+            lucide.createIcons();
+        };
+
         window.applyPracticeClassCode = () => {
             const input = document.getElementById('inputPracticeClassCode');
             const code = sanitizeClassKey(input ? input.value : '301');
