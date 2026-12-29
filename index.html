@@ -145,19 +145,30 @@
                     <!-- (B) 自由練習 (固定 60 秒) 面板 -->
                     <div id="teacherPanelPractice" class="hidden w-full flex flex-col items-center">
                         <span class="px-3 py-1 rounded-full bg-teal-100 text-teal-700 text-xs font-black tracking-wider mb-3">
-                            固定 60 秒・掃描直接開始練習
+                            固定 60 秒・獨立班級練習區
                         </span>
+                        <div class="w-full mb-3 text-left">
+                            <label for="inputPracticeClassCode" class="block text-xs font-bold text-slate-600 mb-1">班級密碼／代碼（獨立排行榜）</label>
+                            <div class="flex gap-1.5">
+                                <input id="inputPracticeClassCode" type="text" maxlength="12" value="301" placeholder="例：301"
+                                    class="flex-1 px-3 py-2 rounded-xl bg-white border border-teal-200 focus:border-teal-500 focus:outline-none font-bold text-sm text-teal-800 text-center">
+                                <button onclick="applyPracticeClassCode()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition-all shrink-0">
+                                    切換班級
+                                </button>
+                            </div>
+                        </div>
                         <div id="practiceQrcode" class="p-3 bg-white rounded-2xl shadow-inner border-2 border-teal-100 mb-3 flex items-center justify-center min-w-[184px] min-h-[184px]">
                             <span class="text-xs text-slate-400 font-bold">產生中...</span>
                         </div>
                         <p class="text-xs font-bold text-slate-500 mb-4 leading-relaxed">
-                            學生掃描後輸入名字即可<span class="text-teal-600">自己開始倒數 60 秒</span>，免等老師按開始！
+                            目前班級：<span id="displayTeacherPracticeClass" class="text-teal-700 font-black">301</span><br>
+                            學生掃描後輸入名字即可<span class="text-teal-600">自己開始倒數 60 秒</span>，成績獨立統計！
                         </p>
                         <button onclick="copyPracticeLink()" class="w-full py-2.5 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all mb-2.5">
-                            <i data-lucide="copy" class="w-4 h-4"></i> 複製自由練習連結
+                            <i data-lucide="copy" class="w-4 h-4"></i> 複製本班練習連結
                         </button>
                         <button onclick="clearPracticeBoard()" class="w-full py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs flex items-center justify-center gap-1.5 transition-all">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i> 清空練習排行榜
+                            <i data-lucide="trash-2" class="w-4 h-4"></i> 清空本班練習排行榜
                         </button>
                     </div>
                 </div>
@@ -219,7 +230,7 @@
                     <div id="teacherRightPractice" class="hidden space-y-4">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h2 class="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2">
-                                <i data-lucide="award" class="w-6 h-6 text-teal-500"></i> 自由練習 60 秒排行榜
+                                <i data-lucide="award" class="w-6 h-6 text-teal-500"></i> <span id="practiceBoardTitle">301 班 自由練習排行榜</span>
                             </h2>
                             <span id="practicePlayerCount" class="px-3.5 py-1.5 rounded-full bg-teal-100 text-teal-700 font-black text-sm font-num">0 筆紀錄</span>
                         </div>
@@ -243,6 +254,11 @@
                 </div>
                 <form onsubmit="handleStudentJoin(event)" class="space-y-4">
                     <input type="hidden" id="inputRoomCode">
+                    <div id="practiceClassInputBox" class="hidden">
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">班級密碼（老師提供的代碼）</label>
+                        <input id="inputStudentPracticeClass" type="text" maxlength="12" placeholder="例如：301"
+                            class="w-full px-4 py-3 rounded-2xl bg-white border-2 border-teal-200 focus:border-teal-500 focus:outline-none font-bold text-lg text-center shadow-inner">
+                    </div>
                     <div>
                         <label class="block text-sm font-bold text-slate-700 mb-1.5">輸入你的座號與名字</label>
                         <input id="inputStudentName" type="text" maxlength="12" placeholder="例如：05 小明" required autofocus
@@ -379,6 +395,7 @@
         let gameDuration = 90;
         window.currentRole = null; // 'teacher' | 'student'
         let isPracticeMode = false;
+        let currentPracticeClass = '301';
         let currentRoomCode = null;
         let studentName = '';
         let studentAvatar = '🦊';
@@ -485,20 +502,10 @@
             if (!isTyping) {
                 if (val < 20) {
                     val = 20;
-                    showToast('比賽時間最低為 20 秒');
-                } else if (val > 300) {
-                    val = 300;
-                    showToast('比賽時間最高為 300 秒');
-                }
-                input.value = val;
-            }
-            if (val >= 20 && val <= 300) {
-                gameDuration = val;
-                document.getElementById('teacherTimerDisplay').textContent = gameDuration;
-                const btnText = document.getElementById('btnStartGameText');
-                if (btnText) btnText.textContent = `開始 ${gameDuration} 秒比賽`;
-            }
-        };
+        // --- 清理班級密碼作為安全的 Firebase 路徑 ---
+        function sanitizeClassKey(raw) {
+            return String(raw || '').trim().replace(/[.#$\[\]/]/g, '') || 'default';
+        }
 
         // --- 初始化 ---
         async function initApp() {
@@ -515,12 +522,22 @@
                 const params = new URLSearchParams(window.location.search);
                 const urlRoom = params.get('room');
                 const urlMode = params.get('mode');
+                const urlClass = params.get('class');
 
                 if (urlMode === 'practice') {
                     window.currentRole = 'student';
                     isPracticeMode = true;
-                    document.getElementById('joinTitle').textContent = '自由練習（60 秒）';
-                    document.getElementById('joinSubtitle').textContent = '輸入名字後立即開始計時練習';
+                    const clsBox = document.getElementById('practiceClassInputBox');
+                    const clsInput = document.getElementById('inputStudentPracticeClass');
+                    if (clsBox) clsBox.classList.remove('hidden');
+                    if (urlClass) {
+                        currentPracticeClass = sanitizeClassKey(urlClass);
+                        if (clsInput) clsInput.value = currentPracticeClass;
+                        document.getElementById('joinTitle').textContent = `${currentPracticeClass} 班 自由練習（60 秒）`;
+                    } else {
+                        document.getElementById('joinTitle').textContent = '自由練習（60 秒）';
+                    }
+                    document.getElementById('joinSubtitle').textContent = '輸入班級密碼與名字後立即開始計時';
                     document.getElementById('btnJoinSubmitText').textContent = '開始 60 秒自由練習';
                     switchView('join');
                 } else if (urlRoom) {
@@ -551,18 +568,18 @@
             document.getElementById('teacherPanelLive').classList.toggle('hidden', !isLive);
             document.getElementById('teacherRightLive').classList.toggle('hidden', !isLive);
             document.getElementById('teacherPanelPractice').classList.toggle('hidden', isLive);
-            document.getElementById('teacherRightPractice').classList.toggle('hidden', isLive);
-
-            const btnLive = document.getElementById('tabBtnLive');
-            const btnPractice = document.getElementById('tabBtnPractice');
-            if (isLive) {
-                btnLive.className = 'py-2 px-2 rounded-xl bg-white text-indigo-700 font-black text-xs sm:text-sm shadow-sm transition-all';
-                btnPractice.className = 'py-2 px-2 rounded-xl text-slate-500 hover:text-slate-700 font-black text-xs sm:text-sm transition-all';
-            } else {
-                btnPractice.className = 'py-2 px-2 rounded-xl bg-white text-teal-700 font-black text-xs sm:text-sm shadow-sm transition-all';
-                btnLive.className = 'py-2 px-2 rounded-xl text-slate-500 hover:text-slate-700 font-black text-xs sm:text-sm transition-all';
-            }
-            lucide.createIcons();
+        window.applyPracticeClassCode = () => {
+            const input = document.getElementById('inputPracticeClassCode');
+            const code = sanitizeClassKey(input ? input.value : '301');
+            currentPracticeClass = code;
+            if (input) input.value = code;
+            const disp = document.getElementById('displayTeacherPracticeClass');
+            const title = document.getElementById('practiceBoardTitle');
+            if (disp) disp.textContent = code;
+            if (title) title.textContent = `${code} 班 自由練習排行榜`;
+            generatePracticeQRCode();
+            subscribePracticeBoard();
+            showToast(`已切換至「${code}」獨立練習區！`);
         };
 
         function generatePracticeQRCode() {
@@ -571,7 +588,7 @@
             container.innerHTML = '';
             const baseUrl = window.location.href.split('?')[0];
             new QRCode(container, {
-                text: `${baseUrl}?mode=practice`,
+                text: `${baseUrl}?mode=practice&class=${encodeURIComponent(currentPracticeClass)}`,
                 width: 160,
                 height: 160,
                 colorDark: "#0f766e",
@@ -583,19 +600,19 @@
         window.copyPracticeLink = () => {
             const baseUrl = window.location.href.split('?')[0];
             const tempInput = document.createElement('input');
-            tempInput.value = `${baseUrl}?mode=practice`;
+            tempInput.value = `${baseUrl}?mode=practice&class=${encodeURIComponent(currentPracticeClass)}`;
             document.body.appendChild(tempInput);
             tempInput.select();
             document.execCommand('copy');
             document.body.removeChild(tempInput);
-            showToast('已複製自由練習連結！');
+            showToast(`已複製 ${currentPracticeClass} 班自由練習連結！`);
         };
 
         window.clearPracticeBoard = async () => {
             if (!db) return;
             try {
-                await set(ref(db, 'practiceBoard'), null);
-                showToast('已清空自由練習排行榜');
+                await set(ref(db, `practiceBoard/${currentPracticeClass}`), null);
+                showToast(`已清空 ${currentPracticeClass} 班自由練習排行榜`);
             } catch (e) {
                 showToast('清空失敗，請重試');
             }
@@ -603,7 +620,7 @@
 
         function subscribePracticeBoard() {
             if (practiceListenerRef) off(practiceListenerRef);
-            practiceListenerRef = ref(db, 'practiceBoard');
+            practiceListenerRef = ref(db, `practiceBoard/${currentPracticeClass}`);
             onValue(practiceListenerRef, (snap) => {
                 const obj = snap.val() || {};
                 const list = Object.entries(obj).map(([id, val]) => ({ id, ...val }));
@@ -962,9 +979,16 @@
             if (!name) { showToast('請輸入你的名字'); return; }
 
             if (isPracticeMode) {
+                const clsInput = document.getElementById('inputStudentPracticeClass');
+                const clsCode = sanitizeClassKey(clsInput ? clsInput.value : currentPracticeClass);
+                if (!clsInput || !clsInput.value.trim()) {
+                    showToast('請輸入班級密碼');
+                    return;
+                }
+                currentPracticeClass = clsCode;
                 studentName = name;
                 studentAvatar = getRandomAvatar();
-                document.getElementById('resultStudentName').textContent = `${studentAvatar} ${studentName}`;
+                document.getElementById('resultStudentName').textContent = `${studentAvatar} ${studentName} (${currentPracticeClass})`;
                 startPracticeGame();
                 return;
             }
@@ -1203,11 +1227,11 @@
             if (isPracticeMode) {
                 btnAgain.classList.remove('hidden');
                 heading.textContent = '自由練習結束！';
-                boardHeading.innerHTML = '<i data-lucide="award" class="w-5 h-5 text-teal-500"></i> 自由練習 60 秒排行榜';
+                boardHeading.innerHTML = `<i data-lucide="award" class="w-5 h-5 text-teal-500"></i> ${escapeHtml(currentPracticeClass)} 班 自由練習排行榜`;
                 try {
                     const recordId = 'pr_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
                     window._lastPracticeId = recordId;
-                    await set(ref(db, `practiceBoard/${recordId}`), {
+                    await set(ref(db, `practiceBoard/${currentPracticeClass}/${recordId}`), {
                         name: studentName,
                         avatar: studentAvatar,
                         correct: stats.correct,
@@ -1226,7 +1250,7 @@
             switchView('student-result');
 
             if (playersListenerRef) off(playersListenerRef);
-            const targetPath = isPracticeMode ? 'practiceBoard' : `players/${currentRoomCode}`;
+            const targetPath = isPracticeMode ? `practiceBoard/${currentPracticeClass}` : `players/${currentRoomCode}`;
             const myMatchId = isPracticeMode ? window._lastPracticeId : currentUserId;
             playersListenerRef = ref(db, targetPath);
 
