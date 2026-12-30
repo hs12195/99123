@@ -406,6 +406,7 @@
         let practiceListenerRef = null;
         let timerInterval = null;
         let gameEndTime = 0;
+        let resultConfettiFired = false;
 
         const AVATARS = ['🦊','🐰','🐻','🐼','🐨','🐯','🐸','🐧','🦉','🐢','💧','🌊','🌻','🍀','🌸','🍃','🍄','🦋','🐝','🌈'];
         function getRandomAvatar() {
@@ -462,6 +463,12 @@
                 if (el) el.classList.toggle('hidden', v !== viewName);
             });
             lucide.createIcons();
+        }
+
+        function stopConfetti() {
+            if (typeof confetti === 'function' && typeof confetti.reset === 'function') {
+                confetti.reset();
+            }
         }
 
         function cleanupSubscriptions() {
@@ -849,6 +856,7 @@
             if (timerInterval) clearInterval(timerInterval);
 
             if (roomData.status === 'waiting') {
+                stopConfetti();
                 btnStart.classList.remove('hidden');
                 btnEnd.classList.add('hidden');
                 btnRestart.classList.add('hidden');
@@ -859,6 +867,7 @@
                 const btnText = document.getElementById('btnStartGameText');
                 if (btnText) btnText.textContent = `開始 ${gameDuration} 秒比賽`;
             } else if (roomData.status === 'playing') {
+                stopConfetti();
                 btnStart.classList.add('hidden');
                 btnEnd.classList.remove('hidden');
                 btnRestart.classList.add('hidden');
@@ -1076,6 +1085,7 @@
 
         window.startPracticeGame = () => {
             cleanupSubscriptions();
+            stopConfetti();
             isPracticeMode = true;
             gameDuration = 60;
             startStudentGame(Date.now() + 60 * 1000, 60);
@@ -1089,6 +1099,9 @@
 
                 if (data.status === 'waiting') {
                     isPlaying = false;
+                    resultConfettiFired = false;
+                    stopConfetti();
+                    if (playersListenerRef) { off(playersListenerRef); playersListenerRef = null; }
                     if (timerInterval) clearInterval(timerInterval);
                     switchView('student-wait');
                 } else if (data.status === 'playing' && !isPlaying) {
@@ -1110,6 +1123,10 @@
         }
 
         function startStudentGame(endTime, duration) {
+            if (playersListenerRef) { off(playersListenerRef); playersListenerRef = null; }
+            resultConfettiFired = false;
+            stopConfetti();
+
             isPlaying = true;
             isLocked = false;
             gameEndTime = endTime;
@@ -1290,6 +1307,9 @@
             playersListenerRef = ref(db, targetPath);
 
             onValue(playersListenerRef, (snap) => {
+                // 如果已經開始下一局或不在結果頁，就忽略更新
+                if (isPlaying || document.getElementById('view-student-result').classList.contains('hidden')) return;
+
                 const playersObj = snap.val() || {};
                 const players = Object.entries(playersObj)
                     .filter(([id, val]) => val && typeof val === 'object' && 'correct' in val)
@@ -1302,7 +1322,10 @@
                 const medalEl = document.getElementById('resultMedal');
                 if (rank === 1) {
                     medalEl.textContent = '🥇';
-                    confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                    if (!resultConfettiFired) {
+                        resultConfettiFired = true;
+                        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                    }
                 } else if (rank === 2) {
                     medalEl.textContent = '🥈';
                 } else if (rank === 3) {
