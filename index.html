@@ -148,9 +148,9 @@
                             固定 60 秒・獨立班級練習區
                         </span>
                         <div class="w-full mb-3 text-left">
-                            <label for="inputPracticeClassCode" class="block text-xs font-bold text-slate-600 mb-1">班級密碼／代碼（000 為原總榜）</label>
+                            <label for="inputPracticeClassCode" class="block text-xs font-bold text-slate-600 mb-1">班級密碼／代碼（yses 為原總榜）</label>
                             <div class="flex gap-1.5">
-                                <input id="inputPracticeClassCode" type="text" maxlength="12" value="000" placeholder="例：000"
+                                <input id="inputPracticeClassCode" type="text" maxlength="12" value="yses" placeholder="例：yses"
                                     class="flex-1 px-3 py-2 rounded-xl bg-white border border-teal-200 focus:border-teal-500 focus:outline-none font-bold text-sm text-teal-800 text-center">
                                 <button onclick="applyPracticeClassCode()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition-all shrink-0">
                                     切換班級
@@ -161,7 +161,7 @@
                             <span class="text-xs text-slate-400 font-bold">產生中...</span>
                         </div>
                         <p class="text-xs font-bold text-slate-500 mb-4 leading-relaxed">
-                            目前班級：<span id="displayTeacherPracticeClass" class="text-teal-700 font-black">000</span><br>
+                            目前班級：<span id="displayTeacherPracticeClass" class="text-teal-700 font-black">yses</span><br>
                             學生掃描後輸入名字即可<span class="text-teal-600">自己開始倒數 60 秒</span>，成績獨立統計！
                         </p>
                         <button onclick="copyPracticeLink()" class="w-full py-2.5 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all mb-2.5">
@@ -230,7 +230,7 @@
                     <div id="teacherRightPractice" class="hidden space-y-4">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h2 class="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2">
-                                <i data-lucide="award" class="w-6 h-6 text-teal-500"></i> <span id="practiceBoardTitle">000 班 自由練習排行榜</span>
+                                <i data-lucide="award" class="w-6 h-6 text-teal-500"></i> <span id="practiceBoardTitle">yses 班 自由練習排行榜</span>
                             </h2>
                             <span id="practicePlayerCount" class="px-3.5 py-1.5 rounded-full bg-teal-100 text-teal-700 font-black text-sm font-num">0 筆紀錄</span>
                         </div>
@@ -395,7 +395,7 @@
         let gameDuration = 90;
         window.currentRole = null; // 'teacher' | 'student'
         let isPracticeMode = false;
-        let currentPracticeClass = '000';
+        let currentPracticeClass = 'yses';
         let currentRoomCode = null;
         let studentName = '';
         let studentAvatar = '🦊';
@@ -522,12 +522,12 @@
 
         // --- 清理班級密碼作為安全的 Firebase 路徑 ---
         function sanitizeClassKey(raw) {
-            return String(raw || '').trim().replace(/[.#$\[\]/]/g, '') || '000';
+            return String(raw || '').trim().replace(/[.#$\[\]/]/g, '') || 'yses';
         }
 
-        // --- 取得自由練習資料庫路徑（000 直接讀取原本根目錄，保留所有舊紀錄） ---
+        // --- 取得自由練習資料庫路徑（yses 直接讀取原本根目錄，保留所有舊紀錄） ---
         function getPracticeDbPath(classCode) {
-            return classCode === '000' ? 'practiceBoard' : `practiceBoard/${classCode}`;
+            return classCode === 'yses' ? 'practiceBoard' : `practiceBoard/${classCode}`;
         }
 
         // --- 初始化 ---
@@ -609,13 +609,13 @@
 
         window.applyPracticeClassCode = () => {
             const input = document.getElementById('inputPracticeClassCode');
-            const code = sanitizeClassKey(input ? input.value : '000');
+            const code = sanitizeClassKey(input ? input.value : 'yses');
             currentPracticeClass = code;
             if (input) input.value = code;
             const disp = document.getElementById('displayTeacherPracticeClass');
             const title = document.getElementById('practiceBoardTitle');
             if (disp) disp.textContent = code;
-            if (title) title.textContent = code === '000' ? '000 班 自由練習排行榜（原紀錄）' : `${code} 班 自由練習排行榜`;
+            if (title) title.textContent = code === 'yses' ? 'yses 班 自由練習排行榜（原紀錄）' : `${code} 班 自由練習排行榜`;
             generatePracticeQRCode();
             subscribePracticeBoard();
             showToast(`已切換至「${code}」獨立練習區！`);
